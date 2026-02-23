@@ -11,3 +11,13 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2026-02-23 - Eliminating Inline Component Remounts
+
+**Learning:**
+1. **Inline Component Anti-pattern**: Defining a component (like `ErrorBanner`) inside a render function or another component's body causes it to be recreated on every render. To React, this looks like a different component type, forcing a full unmount and remount of the entire subtree.
+2. **Global Handler Stability**: Global event handlers (like `toggleTheme` or `handleSignOut`) that are passed through multiple layers of the component tree should always be stabilized with `useCallback` to prevent cascading re-renders in memoized child components.
+
+**Action:**
+- Extract all inline-defined components to the top level and wrap them in `React.memo`.
+- Audit root-level handlers and stabilize them with `useCallback` before they are passed as props.
