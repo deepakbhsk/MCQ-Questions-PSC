@@ -11,3 +11,5 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+- **Component Definition**: NEVER define a component function inside another component's body. This causes the child component to be treated as a new type on every render, leading to full unmount/remount cycles, which destroys performance and loses internal state. Always move child components to the top level or separate files.
+- **Hook Hoisting**: `useCallback` and `useMemo` using `const` are not hoisted. Ensure handlers are defined before they are referenced in other hooks' dependency arrays to avoid `ReferenceError`.
