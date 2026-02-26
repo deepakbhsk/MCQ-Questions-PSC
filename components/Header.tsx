@@ -16,7 +16,7 @@ interface HeaderProps {
   onLogoClick: () => void;
 }
 
-const Header: React.FC<HeaderProps> = ({ 
+const Header: React.FC<HeaderProps> = React.memo(({
     currentRole, 
     onRoleChange, 
     syncStatus, 

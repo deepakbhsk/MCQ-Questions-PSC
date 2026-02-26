@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabaseClient';
 import Icon from './Icon';
 import Spinner from './Spinner';
 
-const Auth: React.FC = () => {
+const Auth: React.FC = React.memo(() => {
   const [isSignUp, setIsSignUp] = useState(false);
   const [isForgotPassword, setIsForgotPassword] = useState(false); // New state for reset flow
   const [loading, setLoading] = useState(false);

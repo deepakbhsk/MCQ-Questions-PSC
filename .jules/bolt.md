@@ -11,3 +11,13 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2025-02-26 - Root-Level Optimization and Component Stability
+
+**Learning:**
+1. **Remounting Anti-pattern**: Defining a component (like `ErrorBanner`) inside a render function (like `renderContent`) is a performance killer. It forces React to destroy and recreate the entire component tree on every render of the parent, losing all state and DOM history. Always define components at the top level.
+2. **App Shell Stability**: When using background synchronization or global state (like theme), the root `App` component re-renders frequently. Without `React.memo` on the primary view components (`Header`, `Quiz`, `ScoreScreen`) and `useCallback` on their handlers, the entire application subtree re-renders unnecessarily, leading to high CPU usage and "janky" interactions.
+
+**Action:**
+- Extract inner component definitions to the top level.
+- Stabilize the App Shell with the Memoization Triad to shield heavy subtrees from global state fluctuations.
