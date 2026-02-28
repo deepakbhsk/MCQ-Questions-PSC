@@ -11,3 +11,17 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2025-05-16 - Root Component Stability and Persistence Patterns
+
+**Learning:**
+1. **Callback Stability with Refs**: In root components with complex async logic (like synchronization), using `useRef` for status flags (e.g., `syncStatusRef`) allows callbacks like `processSyncQueue` to be stable across renders without needing the status itself in the dependency array. This prevents a cascade of re-renders across the entire application.
+2. **Functional State vs. Redundant I/O**: Refactoring CRUD operations to use functional state updates (`setQuestions(prev => ...)`) eliminates the need for expensive synchronous `localStorage.getItem` and `JSON.parse` (O(N) I/O) on every modification.
+3. **Decoupled Persistence**: Moving `localStorage` persistence to a dedicated `useEffect` that watches the state (guarded by a `isDataLoaded` flag) is significantly cleaner than calling persistence helpers inside state updaters. It avoids nested side-effects and ensures the UI remains the single source of truth.
+4. **Render-Phase Component Definition**: Defining components like `ErrorBanner` inside a render function is a major performance killer. It causes the component to be re-created on every render, leading to full unmounts and remounts of its subtree. Moving these to top-level memoized variables or components is essential.
+
+**Action:**
+- Use `useRef` to stabilize core logic callbacks that depend on frequently changing status flags.
+- Prefer functional state updates to avoid unnecessary synchronous I/O.
+- Centralize state persistence in specialized `useEffect` hooks.
+- Audit render functions for nested component/UI-block definitions and extract them.
