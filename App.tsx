@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { UserRole, Question, SyncStatus, SyncOperation } from './types';
 import Header from './components/Header';
 import Quiz from './components/Quiz';
@@ -94,6 +94,11 @@ const App: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('idle');
+  const syncStatusRef = useRef<SyncStatus>('idle');
+
+  useEffect(() => {
+      syncStatusRef.current = syncStatus;
+  }, [syncStatus]);
   const [isWritePermissionError, setIsWritePermissionError] = useState(false);
   const [isReplicaIdentityError, setIsReplicaIdentityError] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
@@ -114,7 +119,7 @@ const App: React.FC = () => {
     }
   }, []);
 
-  const toggleTheme = () => {
+  const toggleTheme = useCallback(() => {
     setIsDarkMode(prev => {
       const newMode = !prev;
       if (newMode) {
@@ -126,11 +131,11 @@ const App: React.FC = () => {
       }
       return newMode;
     });
-  };
+  }, []);
   
-  const handleLogoClick = () => {
+  const handleLogoClick = useCallback(() => {
     setNavKey(prev => prev + 1);
-  };
+  }, []);
 
   useEffect(() => {
     const handleSession = (session: Session | null) => {
@@ -155,8 +160,26 @@ const App: React.FC = () => {
   }, [])
 
 
+  const fetchQuestions = useCallback(async (showLoading = true) => {
+    if (showLoading) setIsLoading(true);
+    setError(null);
+    try {
+      const { data, error } = await supabase.from('questions').select('*').order('created_at', { ascending: true });
+      if (error) throw error;
+      const serverQuestions = data || [];
+      setQuestions(serverQuestions);
+      setStoredQuestions(serverQuestions);
+    } catch (err: any) {
+      const formattedError = formatSupabaseError(err);
+      console.error("Error fetching questions:", err);
+      setError(`Failed to fetch questions: ${formattedError}`);
+    } finally {
+      if (showLoading) setIsLoading(false);
+    }
+  }, []);
+
   const processSyncQueue = useCallback(async () => {
-    if (syncStatus === 'syncing') return;
+    if (syncStatusRef.current === 'syncing') return;
     
     let queue = getSyncQueue();
     if (queue.length === 0) {
@@ -269,7 +292,7 @@ const App: React.FC = () => {
     if (!errorOccurred) {
         fetchQuestions(false);
     }
-  }, [syncStatus]);
+  }, []);
 
   useEffect(() => {
     if (syncStatus !== 'error') return;
@@ -279,23 +302,6 @@ const App: React.FC = () => {
     return () => clearInterval(intervalId);
   }, [syncStatus, processSyncQueue]);
 
-  const fetchQuestions = useCallback(async (showLoading = true) => {
-    if (showLoading) setIsLoading(true);
-    setError(null);
-    try {
-      const { data, error } = await supabase.from('questions').select('*').order('created_at', { ascending: true });
-      if (error) throw error;
-      const serverQuestions = data || [];
-      setQuestions(serverQuestions);
-      setStoredQuestions(serverQuestions);
-    } catch (err: any) {
-      const formattedError = formatSupabaseError(err);
-      console.error("Error fetching questions:", err);
-      setError(`Failed to fetch questions: ${formattedError}`);
-    } finally {
-      if (showLoading) setIsLoading(false);
-    }
-  }, []);
 
   useEffect(() => {
     if (!supabase) {
@@ -406,11 +412,11 @@ const App: React.FC = () => {
   }, [processSyncQueue]);
 
   const deleteQuestions = useCallback(async (questionIds: string[]) => {
-    const updatedQuestions = getStoredQuestions().filter(q => !questionIds.includes(q.id));
+    const idsToDeleteSet = new Set(questionIds);
+    const updatedQuestions = getStoredQuestions().filter(q => !idsToDeleteSet.has(q.id));
     setQuestions(updatedQuestions);
     setStoredQuestions(updatedQuestions);
 
-    const idsToDeleteSet = new Set(questionIds);
     let currentQueue = getSyncQueue();
 
     const filteredQueue = currentQueue.filter(op => {
@@ -430,12 +436,12 @@ const App: React.FC = () => {
     processSyncQueue();
   }, [processSyncQueue]);
   
-  const handleSignOut = async () => {
+  const handleSignOut = useCallback(async () => {
     const { error } = await supabase.auth.signOut();
     if (error) {
       console.error('Error signing out:', error);
     }
-  };
+  }, []);
 
 
   const renderContent = () => {
