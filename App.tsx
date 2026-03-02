@@ -114,7 +114,7 @@ const App: React.FC = () => {
     }
   }, []);
 
-  const toggleTheme = () => {
+  const toggleTheme = useCallback(() => {
     setIsDarkMode(prev => {
       const newMode = !prev;
       if (newMode) {
@@ -126,11 +126,11 @@ const App: React.FC = () => {
       }
       return newMode;
     });
-  };
+  }, []);
   
-  const handleLogoClick = () => {
+  const handleLogoClick = useCallback(() => {
     setNavKey(prev => prev + 1);
-  };
+  }, []);
 
   useEffect(() => {
     const handleSession = (session: Session | null) => {
@@ -430,12 +430,12 @@ const App: React.FC = () => {
     processSyncQueue();
   }, [processSyncQueue]);
   
-  const handleSignOut = async () => {
+  const handleSignOut = useCallback(async () => {
     const { error } = await supabase.auth.signOut();
     if (error) {
       console.error('Error signing out:', error);
     }
-  };
+  }, []);
 
 
   const renderContent = () => {
