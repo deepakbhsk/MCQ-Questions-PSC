@@ -11,3 +11,15 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2025-05-16 - Stable Callbacks and Functional Updates
+
+**Learning:**
+1. **useRef for Callback Stability**: When a `useCallback` depends on a state that changes frequently (like `syncStatus`), it gets recreated often, causing downstream re-renders of memoized components. Using a `useRef` to track the state value and checking `.current` inside the callback allows removing the state from dependencies, ensuring a stable function reference.
+2. **Avoiding Redundant Storage Reads**: In CRUD operations, reading from `localStorage` before every state update (e.g., `[...getStoredQuestions(), newQ]`) is O(N) and adds synchronous overhead. Functional state updates (`setQuestions(prev => ...)`) allow using the existing memory state, which is significantly faster and safer.
+3. **Set for Batch Operations**: Using `Array.includes` inside a filter for batch deletions is O(N*M). Converting the deletion list to a `Set` makes it O(N+M), providing a noticeable boost for large libraries.
+
+**Action:**
+- Audit `useCallback` dependencies for frequently changing state; consider `useRef` stabilization.
+- Always use functional updates for state that mirrors persistent storage to avoid redundant reads.
+- Use `Set` for lookups in batch processing logic.
