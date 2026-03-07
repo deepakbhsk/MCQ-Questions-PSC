@@ -43,6 +43,26 @@ const updateSyncQueue = (queue: SyncOperation[]) => {
 };
 // #endregion
 
+const ErrorBanner = React.memo(({ error, onRetry }: { error: string | null, onRetry: () => void }) => {
+  if (!error) return null;
+  return (
+    <div className="mb-6 p-4 bg-rose-50 dark:bg-rose-900/10 border border-rose-100 dark:border-rose-800/30 rounded-xl flex items-center justify-between animate-fade-in">
+      <div className="flex items-center gap-3">
+        <div className="p-2 bg-rose-100 dark:bg-rose-800/30 rounded-full text-rose-600 dark:text-rose-400">
+          <Icon name="lightning" className="w-4 h-4" />
+        </div>
+        <div>
+          <p className="text-sm font-bold text-rose-800 dark:text-rose-300">Connection Issue</p>
+          <p className="text-xs text-rose-600 dark:text-rose-400">Showing cached data. Updates may be delayed.</p>
+        </div>
+      </div>
+      <button onClick={onRetry} className="px-3 py-1.5 bg-white dark:bg-stone-800 text-rose-600 dark:text-rose-400 text-xs font-bold rounded-lg border border-rose-100 dark:border-rose-800 hover:bg-rose-50 dark:hover:bg-rose-900/30 transition-colors">
+        Retry
+      </button>
+    </div>
+  );
+});
+
 const formatSupabaseError = (error: any): string => {
   if (!error) return "An unknown error occurred.";
   
@@ -114,7 +134,7 @@ const App: React.FC = () => {
     }
   }, []);
 
-  const toggleTheme = () => {
+  const toggleTheme = useCallback(() => {
     setIsDarkMode(prev => {
       const newMode = !prev;
       if (newMode) {
@@ -126,11 +146,11 @@ const App: React.FC = () => {
       }
       return newMode;
     });
-  };
+  }, []);
   
-  const handleLogoClick = () => {
+  const handleLogoClick = useCallback(() => {
     setNavKey(prev => prev + 1);
-  };
+  }, []);
 
   useEffect(() => {
     const handleSession = (session: Session | null) => {
@@ -430,12 +450,16 @@ const App: React.FC = () => {
     processSyncQueue();
   }, [processSyncQueue]);
   
-  const handleSignOut = async () => {
+  const handleSignOut = useCallback(async () => {
     const { error } = await supabase.auth.signOut();
     if (error) {
       console.error('Error signing out:', error);
     }
-  };
+  }, []);
+
+  const handleRetry = useCallback(() => {
+    fetchQuestions(false);
+  }, [fetchQuestions]);
 
 
   const renderContent = () => {
@@ -469,31 +493,16 @@ const App: React.FC = () => {
       );
     }
     
-    const ErrorBanner = () => error && !isWritePermissionError && !isReplicaIdentityError ? (
-         <div className="mb-6 p-4 bg-rose-50 dark:bg-rose-900/10 border border-rose-100 dark:border-rose-800/30 rounded-xl flex items-center justify-between animate-fade-in">
-            <div className="flex items-center gap-3">
-                <div className="p-2 bg-rose-100 dark:bg-rose-800/30 rounded-full text-rose-600 dark:text-rose-400">
-                     <Icon name="lightning" className="w-4 h-4" />
-                </div>
-                <div>
-                    <p className="text-sm font-bold text-rose-800 dark:text-rose-300">Connection Issue</p>
-                    <p className="text-xs text-rose-600 dark:text-rose-400">Showing cached data. Updates may be delayed.</p>
-                </div>
-            </div>
-            <button onClick={() => fetchQuestions(false)} className="px-3 py-1.5 bg-white dark:bg-stone-800 text-rose-600 dark:text-rose-400 text-xs font-bold rounded-lg border border-rose-100 dark:border-rose-800 hover:bg-rose-50 dark:hover:bg-rose-900/30 transition-colors">
-                Retry
-            </button>
-        </div>
-    ) : null;
+    const showBanner = error && !isWritePermissionError && !isReplicaIdentityError;
     
     return role === UserRole.USER ? (
       <>
-        <ErrorBanner />
+        <ErrorBanner error={showBanner ? error : null} onRetry={handleRetry} />
         <Quiz key={navKey} questions={questions} userId={session.user.id} />
       </>
     ) : (
       <>
-        <ErrorBanner />
+        <ErrorBanner error={showBanner ? error : null} onRetry={handleRetry} />
         <AdminDashboard
             key={navKey}
             questions={questions}
