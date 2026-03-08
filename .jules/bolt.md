@@ -11,3 +11,12 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2025-05-16 - Avoiding Nested Component Definitions
+
+**Learning:**
+Defining a component (e.g., `ErrorBanner`) inside the render function of another component (e.g., `App`) is a major performance anti-pattern. React sees a "new" component type on every render, causing it to completely unmount and remount the subtree instead of patching it. This destroys local state and causes expensive DOM churn.
+
+**Action:**
+- Always define components at the top level of a file or in their own files.
+- Use `React.memo` and `useCallback` to maintain stability for these extracted components.
