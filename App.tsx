@@ -41,6 +41,33 @@ const getSyncQueue = (): SyncOperation[] => {
 const updateSyncQueue = (queue: SyncOperation[]) => {
     localStorage.setItem(SYNC_QUEUE_STORAGE_KEY, JSON.stringify(queue));
 };
+
+const ErrorBanner = React.memo(({
+    error,
+    isWritePermissionError,
+    isReplicaIdentityError,
+    onRetry
+}: {
+    error: string | null,
+    isWritePermissionError: boolean,
+    isReplicaIdentityError: boolean,
+    onRetry: () => void
+}) => error && !isWritePermissionError && !isReplicaIdentityError ? (
+    <div className="mb-6 p-4 bg-rose-50 dark:bg-rose-900/10 border border-rose-100 dark:border-rose-800/30 rounded-xl flex items-center justify-between animate-fade-in">
+       <div className="flex items-center gap-3">
+           <div className="p-2 bg-rose-100 dark:bg-rose-800/30 rounded-full text-rose-600 dark:text-rose-400">
+                <Icon name="lightning" className="w-4 h-4" />
+           </div>
+           <div>
+               <p className="text-sm font-bold text-rose-800 dark:text-rose-300">Connection Issue</p>
+               <p className="text-xs text-rose-600 dark:text-rose-400">Showing cached data. Updates may be delayed.</p>
+           </div>
+       </div>
+       <button onClick={onRetry} className="px-3 py-1.5 bg-white dark:bg-stone-800 text-rose-600 dark:text-rose-400 text-xs font-bold rounded-lg border border-rose-100 dark:border-rose-800 hover:bg-rose-50 dark:hover:bg-rose-900/30 transition-colors">
+           Retry
+       </button>
+   </div>
+) : null);
 // #endregion
 
 const formatSupabaseError = (error: any): string => {
@@ -100,6 +127,15 @@ const App: React.FC = () => {
   const [isDarkMode, setIsDarkMode] = useState(false);
   
   const [navKey, setNavKey] = useState(0);
+  const isInitializedRef = React.useRef(false);
+
+  useEffect(() => {
+    if (!isInitializedRef.current) {
+        if (questions.length > 0) isInitializedRef.current = true;
+        return;
+    }
+    setStoredQuestions(questions);
+  }, [questions]);
 
   useEffect(() => {
     const storedTheme = localStorage.getItem('theme');
@@ -325,9 +361,7 @@ const App: React.FC = () => {
     const tempId = `temp-${crypto.randomUUID()}`;
     const questionForState: Question = { ...newQuestion, id: tempId, created_at: new Date().toISOString() };
 
-    const updatedQuestions = [...getStoredQuestions(), questionForState];
-    setQuestions(updatedQuestions);
-    setStoredQuestions(updatedQuestions);
+    setQuestions(prev => [...prev, questionForState]);
 
     const newOp: SyncOperation = { type: 'create', payload: newQuestion, tempId };
     updateSyncQueue([...getSyncQueue(), newOp]);
@@ -348,18 +382,14 @@ const App: React.FC = () => {
         newOps.push({ type: 'create', payload: q, tempId });
     });
     
-    const updatedQuestions = [...getStoredQuestions(), ...questionsForState];
-    setQuestions(updatedQuestions);
-    setStoredQuestions(updatedQuestions);
+    setQuestions(prev => [...prev, ...questionsForState]);
 
     updateSyncQueue([...getSyncQueue(), ...newOps]);
     processSyncQueue();
   }, [processSyncQueue]);
 
   const updateQuestion = useCallback(async (updatedQuestion: Question) => {
-    const updatedQuestions = getStoredQuestions().map(q => q.id === updatedQuestion.id ? updatedQuestion : q);
-    setQuestions(updatedQuestions);
-    setStoredQuestions(updatedQuestions);
+    setQuestions(prev => prev.map(q => q.id === updatedQuestion.id ? updatedQuestion : q));
 
     const newOp: SyncOperation = { type: 'update', payload: updatedQuestion };
     updateSyncQueue([...getSyncQueue(), newOp]);
@@ -368,12 +398,9 @@ const App: React.FC = () => {
   }, [processSyncQueue]);
 
   const updateQuestions = useCallback(async (updatedQuestionsList: Question[]) => {
-    const currentQuestions = getStoredQuestions();
     const updatesMap = new Map(updatedQuestionsList.map(q => [q.id, q]));
     
-    const newQuestions = currentQuestions.map(q => updatesMap.get(q.id) || q);
-    setQuestions(newQuestions);
-    setStoredQuestions(newQuestions);
+    setQuestions(prev => prev.map(q => updatesMap.get(q.id) || q));
 
     const newOps: SyncOperation[] = updatedQuestionsList.map(q => ({
         type: 'update',
@@ -385,12 +412,9 @@ const App: React.FC = () => {
   }, [processSyncQueue]);
 
   const deleteQuestion = useCallback(async (questionId: string) => {
-    const updatedQuestions = getStoredQuestions().filter(q => q.id !== questionId);
-    setQuestions(updatedQuestions);
-    setStoredQuestions(updatedQuestions);
+    setQuestions(prev => prev.filter(q => q.id !== questionId));
     
     const currentQueue = getSyncQueue();
-    
     const pendingCreateOp = currentQueue.find(op => op.type === 'create' && op.tempId === questionId);
     
     let newQueue;
@@ -406,22 +430,21 @@ const App: React.FC = () => {
   }, [processSyncQueue]);
 
   const deleteQuestions = useCallback(async (questionIds: string[]) => {
-    const updatedQuestions = getStoredQuestions().filter(q => !questionIds.includes(q.id));
-    setQuestions(updatedQuestions);
-    setStoredQuestions(updatedQuestions);
+    const deleteIdsSet = new Set(questionIds);
+    setQuestions(prev => prev.filter(q => !deleteIdsSet.has(q.id)));
 
-    const idsToDeleteSet = new Set(questionIds);
+    const idsToDeleteSetForQueue = new Set(questionIds);
     let currentQueue = getSyncQueue();
 
     const filteredQueue = currentQueue.filter(op => {
-        if (op.type === 'create' && idsToDeleteSet.has(op.tempId)) {
-            idsToDeleteSet.delete(op.tempId);
+        if (op.type === 'create' && idsToDeleteSetForQueue.has(op.tempId)) {
+            idsToDeleteSetForQueue.delete(op.tempId);
             return false;
         }
         return true;
     });
 
-    const newOps: SyncOperation[] = Array.from(idsToDeleteSet).map(id => ({
+    const newOps: SyncOperation[] = Array.from(idsToDeleteSetForQueue).map(id => ({
         type: 'delete',
         payload: { id }
     }));
@@ -469,31 +492,26 @@ const App: React.FC = () => {
       );
     }
     
-    const ErrorBanner = () => error && !isWritePermissionError && !isReplicaIdentityError ? (
-         <div className="mb-6 p-4 bg-rose-50 dark:bg-rose-900/10 border border-rose-100 dark:border-rose-800/30 rounded-xl flex items-center justify-between animate-fade-in">
-            <div className="flex items-center gap-3">
-                <div className="p-2 bg-rose-100 dark:bg-rose-800/30 rounded-full text-rose-600 dark:text-rose-400">
-                     <Icon name="lightning" className="w-4 h-4" />
-                </div>
-                <div>
-                    <p className="text-sm font-bold text-rose-800 dark:text-rose-300">Connection Issue</p>
-                    <p className="text-xs text-rose-600 dark:text-rose-400">Showing cached data. Updates may be delayed.</p>
-                </div>
-            </div>
-            <button onClick={() => fetchQuestions(false)} className="px-3 py-1.5 bg-white dark:bg-stone-800 text-rose-600 dark:text-rose-400 text-xs font-bold rounded-lg border border-rose-100 dark:border-rose-800 hover:bg-rose-50 dark:hover:bg-rose-900/30 transition-colors">
-                Retry
-            </button>
-        </div>
-    ) : null;
-    
+    const handleRetry = useCallback(() => fetchQuestions(false), [fetchQuestions]);
+
     return role === UserRole.USER ? (
       <>
-        <ErrorBanner />
+        <ErrorBanner
+            error={error}
+            isWritePermissionError={isWritePermissionError}
+            isReplicaIdentityError={isReplicaIdentityError}
+            onRetry={handleRetry}
+        />
         <Quiz key={navKey} questions={questions} userId={session.user.id} />
       </>
     ) : (
       <>
-        <ErrorBanner />
+        <ErrorBanner
+            error={error}
+            isWritePermissionError={isWritePermissionError}
+            isReplicaIdentityError={isReplicaIdentityError}
+            onRetry={handleRetry}
+        />
         <AdminDashboard
             key={navKey}
             questions={questions}
