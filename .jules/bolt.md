@@ -11,3 +11,15 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2026-03-10 - Component Definition and Hook Placement Hygiene
+
+**Learning:**
+1. **Definition Outside Render**: Defining a component inside the body of another component's render function (even inside helper functions like `renderContent`) is a critical performance error. React treats it as a brand-new component type on every render, leading to full unmount/remount cycles of the entire subtree.
+2. **Hook Execution Context**: Hooks like `useCallback` must be defined at the top level of the component. Defining them inside helper functions like `renderContent` violates the Rules of Hooks (they must be called in the same order on every render) and ensures they are recreated every time the helper is called, defeating the purpose of memoization.
+3. **Pure State Updaters**: React state updater functions (e.g., `setQuestions(prev => ...)`) must remain pure. Side effects like `window.scrollTo` or `localStorage.setItem` must be moved to the handler body or a `useEffect` to ensure correct state transitions and predictable behavior.
+
+**Action:**
+- Always define sub-components outside the main component's body.
+- Ensure all hooks are at the absolute top level of the functional component.
+- Keep state updaters pure; use `useEffect` for synchronization and persistence side effects.
