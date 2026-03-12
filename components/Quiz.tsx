@@ -147,6 +147,17 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
     setView('exam');
   };
 
+  const startQuizSession = useCallback(() => {
+      setCurrentQuestionIndex(0);
+      setUserAnswers({});
+      setScore(0);
+      setIncorrectAnswers([]);
+      setStartTime(Date.now());
+      setTimeTaken(0);
+      setView('quiz');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
   const handleSetSelect = (codePrefix: string) => {
       const setQs = questions.filter(q => 
           q.level === path.level && 
@@ -157,17 +168,6 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
 
       setQuizQuestions(setQs);
       startQuizSession();
-  };
-
-  const startQuizSession = () => {
-      setCurrentQuestionIndex(0);
-      setUserAnswers({});
-      setScore(0);
-      setIncorrectAnswers([]);
-      setStartTime(Date.now());
-      setTimeTaken(0);
-      setView('quiz');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleMainTopicSelect = (mainTopic: string) => {
@@ -211,54 +211,85 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
       startQuizSession();
   };
 
-  const handleAnswer = (optionIndex: number) => {
-    const currentQ = quizQuestions[currentQuestionIndex];
-    if (userAnswers[currentQ.id] !== undefined) return;
-    setUserAnswers(prev => ({ ...prev, [currentQ.id]: optionIndex }));
-  };
+  /**
+   * Performance Optimization: handleAnswer is wrapped in useCallback and uses functional state
+   * updates to maintain a stable reference and eliminate its dependency on userAnswers.
+   */
+  const handleAnswer = useCallback((optionIndex: number) => {
+    setCurrentQuestionIndex(index => {
+      const currentQId = quizQuestions[index]?.id;
+      if (currentQId) {
+        setUserAnswers(prev => {
+          if (prev[currentQId] !== undefined) return prev;
+          return { ...prev, [currentQId]: optionIndex };
+        });
+      }
+      return index;
+    });
+  }, [quizQuestions]);
 
-  const handleNext = () => {
-    if (currentQuestionIndex < quizQuestions.length - 1) {
-      setCurrentQuestionIndex(prev => prev + 1);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    } else {
+  const handleNext = useCallback(() => {
+    setCurrentQuestionIndex(prev => {
+      if (prev < quizQuestions.length - 1) {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return prev + 1;
+      } else {
         handleSubmit();
-    }
-  };
+        return prev;
+      }
+    });
+  }, [quizQuestions.length]);
 
-  const handlePrevious = () => {
-    if (currentQuestionIndex > 0) {
-      setCurrentQuestionIndex(prev => prev - 1);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-  };
+  const handlePrevious = useCallback(() => {
+    setCurrentQuestionIndex(prev => {
+      if (prev > 0) {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return prev - 1;
+      }
+      return prev;
+    });
+  }, []);
   
-  const handleSaveNext = () => {
+  const handleSaveNext = useCallback(() => {
       handleNext();
-  };
+  }, [handleNext]);
 
-  const handleClearResponse = () => {
-      const currentQ = quizQuestions[currentQuestionIndex];
-      const newAnswers = { ...userAnswers };
-      delete newAnswers[currentQ.id];
-      setUserAnswers(newAnswers);
-  };
+  const handleClearResponse = useCallback(() => {
+      setCurrentQuestionIndex(index => {
+        const currentQId = quizQuestions[index]?.id;
+        if (currentQId) {
+          setUserAnswers(prev => {
+            const newAnswers = { ...prev };
+            delete newAnswers[currentQId];
+            return newAnswers;
+          });
+        }
+        return index;
+      });
+  }, [quizQuestions]);
   
-  const handleMarkForReview = () => {
-  };
+  const handleMarkForReview = useCallback(() => {
+  }, []);
 
-  const toggleBookmark = () => {
-    const currentQ = quizQuestions[currentQuestionIndex];
-    const newBookmarks = new Set(bookmarkedQuestionIds);
-    if (newBookmarks.has(currentQ.id)) {
-      newBookmarks.delete(currentQ.id);
-    } else {
-      newBookmarks.add(currentQ.id);
-    }
-    setBookmarkedQuestionIds(newBookmarks);
-  };
+  const toggleBookmark = useCallback(() => {
+    setCurrentQuestionIndex(index => {
+      const currentQId = quizQuestions[index]?.id;
+      if (currentQId) {
+        setBookmarkedQuestionIds(prev => {
+          const newBookmarks = new Set(prev);
+          if (newBookmarks.has(currentQId)) {
+            newBookmarks.delete(currentQId);
+          } else {
+            newBookmarks.add(currentQId);
+          }
+          return newBookmarks;
+        });
+      }
+      return index;
+    });
+  }, [quizQuestions]);
 
-  const handleSubmit = () => {
+  const handleSubmit = useCallback(() => {
     let calculatedScore = 0;
     const incorrect: IncorrectAnswer[] = [];
 
@@ -282,9 +313,9 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
     setIncorrectAnswers(incorrect);
     setView('score');
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  }, [quizQuestions, userAnswers, startTime]);
 
-  const handleRestart = () => {
+  const handleRestart = useCallback(() => {
     setUserAnswers({});
     setScore(0);
     setIncorrectAnswers([]);
@@ -292,13 +323,13 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
     setStartTime(Date.now());
     setTimeTaken(0);
     setView('quiz');
-  };
+  }, []);
 
-  const handleExit = () => {
+  const handleExit = useCallback(() => {
       setView('home');
       setPath({ mode: null, level: null, exam: null, subtopic: null, chunkIndex: null });
       setCustomQuiz(null);
-  };
+  }, []);
 
   const renderLevelView = () => {
     if (!path.level) return null;
