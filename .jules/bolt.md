@@ -11,3 +11,9 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2025-05-16 - Avoiding Render-Phase Component Definitions
+
+**Learning:** Defining a component (like `ErrorBanner`) inside a render function or another component body is a major performance killer. React treats it as a new component type on every render, causing it to unmount and remount completely, losing state and triggering expensive DOM operations.
+
+**Action:** Always hoist component definitions outside of the parent component. Use `React.memo` on the hoisted component and `useCallback` for any function props passed to it to maintain stable references.
