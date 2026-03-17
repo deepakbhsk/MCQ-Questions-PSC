@@ -43,6 +43,31 @@ const updateSyncQueue = (queue: SyncOperation[]) => {
 };
 // #endregion
 
+interface ErrorBannerProps {
+  onRetry: () => void;
+}
+
+/**
+ * Performance Optimization: Hoisted ErrorBanner outside of App component to prevent
+ * redundant unmount/remount cycles during App re-renders.
+ */
+const ErrorBanner: React.FC<ErrorBannerProps> = React.memo(({ onRetry }) => (
+    <div className="mb-6 p-4 bg-rose-50 dark:bg-rose-900/10 border border-rose-100 dark:border-rose-800/30 rounded-xl flex items-center justify-between animate-fade-in">
+       <div className="flex items-center gap-3">
+           <div className="p-2 bg-rose-100 dark:bg-rose-800/30 rounded-full text-rose-600 dark:text-rose-400">
+                <Icon name="lightning" className="w-4 h-4" />
+           </div>
+           <div>
+               <p className="text-sm font-bold text-rose-800 dark:text-rose-300">Connection Issue</p>
+               <p className="text-xs text-rose-600 dark:text-rose-400">Showing cached data. Updates may be delayed.</p>
+           </div>
+       </div>
+       <button onClick={onRetry} className="px-3 py-1.5 bg-white dark:bg-stone-800 text-rose-600 dark:text-rose-400 text-xs font-bold rounded-lg border border-rose-100 dark:border-rose-800 hover:bg-rose-50 dark:hover:bg-rose-900/30 transition-colors">
+           Retry
+       </button>
+   </div>
+));
+
 const formatSupabaseError = (error: any): string => {
   if (!error) return "An unknown error occurred.";
   
@@ -114,7 +139,7 @@ const App: React.FC = () => {
     }
   }, []);
 
-  const toggleTheme = () => {
+  const toggleTheme = useCallback(() => {
     setIsDarkMode(prev => {
       const newMode = !prev;
       if (newMode) {
@@ -126,11 +151,11 @@ const App: React.FC = () => {
       }
       return newMode;
     });
-  };
+  }, []);
   
-  const handleLogoClick = () => {
+  const handleLogoClick = useCallback(() => {
     setNavKey(prev => prev + 1);
-  };
+  }, []);
 
   useEffect(() => {
     const handleSession = (session: Session | null) => {
@@ -406,11 +431,12 @@ const App: React.FC = () => {
   }, [processSyncQueue]);
 
   const deleteQuestions = useCallback(async (questionIds: string[]) => {
-    const updatedQuestions = getStoredQuestions().filter(q => !questionIds.includes(q.id));
+    const idsToDeleteSet = new Set(questionIds);
+    // Performance Optimization: Using Set for O(1) lookup during batch filtering
+    const updatedQuestions = getStoredQuestions().filter(q => !idsToDeleteSet.has(q.id));
     setQuestions(updatedQuestions);
     setStoredQuestions(updatedQuestions);
 
-    const idsToDeleteSet = new Set(questionIds);
     let currentQueue = getSyncQueue();
 
     const filteredQueue = currentQueue.filter(op => {
@@ -430,13 +456,16 @@ const App: React.FC = () => {
     processSyncQueue();
   }, [processSyncQueue]);
   
-  const handleSignOut = async () => {
+  const handleSignOut = useCallback(async () => {
     const { error } = await supabase.auth.signOut();
     if (error) {
       console.error('Error signing out:', error);
     }
-  };
+  }, []);
 
+  const handleRetry = useCallback(() => {
+    fetchQuestions(false);
+  }, [fetchQuestions]);
 
   const renderContent = () => {
     if (isLoading) {
@@ -469,31 +498,17 @@ const App: React.FC = () => {
       );
     }
     
-    const ErrorBanner = () => error && !isWritePermissionError && !isReplicaIdentityError ? (
-         <div className="mb-6 p-4 bg-rose-50 dark:bg-rose-900/10 border border-rose-100 dark:border-rose-800/30 rounded-xl flex items-center justify-between animate-fade-in">
-            <div className="flex items-center gap-3">
-                <div className="p-2 bg-rose-100 dark:bg-rose-800/30 rounded-full text-rose-600 dark:text-rose-400">
-                     <Icon name="lightning" className="w-4 h-4" />
-                </div>
-                <div>
-                    <p className="text-sm font-bold text-rose-800 dark:text-rose-300">Connection Issue</p>
-                    <p className="text-xs text-rose-600 dark:text-rose-400">Showing cached data. Updates may be delayed.</p>
-                </div>
-            </div>
-            <button onClick={() => fetchQuestions(false)} className="px-3 py-1.5 bg-white dark:bg-stone-800 text-rose-600 dark:text-rose-400 text-xs font-bold rounded-lg border border-rose-100 dark:border-rose-800 hover:bg-rose-50 dark:hover:bg-rose-900/30 transition-colors">
-                Retry
-            </button>
-        </div>
-    ) : null;
+
+    const showErrorBanner = error && !isWritePermissionError && !isReplicaIdentityError;
     
     return role === UserRole.USER ? (
       <>
-        <ErrorBanner />
+        {showErrorBanner && <ErrorBanner onRetry={handleRetry} />}
         <Quiz key={navKey} questions={questions} userId={session.user.id} />
       </>
     ) : (
       <>
-        <ErrorBanner />
+        {showErrorBanner && <ErrorBanner onRetry={handleRetry} />}
         <AdminDashboard
             key={navKey}
             questions={questions}
