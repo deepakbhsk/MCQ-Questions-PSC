@@ -11,3 +11,16 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2025-05-16 - Synchronizing State and Local Storage
+
+**Learning:**
+1. **Redundant I/O in Handlers**: Performing synchronous `localStorage` reads/writes inside event handlers (like CRUD operations) is a major performance bottleneck, especially as the data size (N) grows. State updates should be functional (`setQs(prev => ...)`) to avoid needing the "current" state from storage.
+2. **Initialization Safety**: When syncing state to `localStorage` via `useEffect`, an `isInitializedRef` is critical. Without it, the initial empty state of the application might overwrite and wipe out the existing persistent data in `localStorage` before the first fetch (from storage or server) completes.
+3. **Internal Component Definitions**: Defining components (like `ErrorBanner`) inside the render body of another component is an anti-pattern that forces React to destroy and recreate the entire component tree on every parent render, losing state and causing significant jank.
+
+**Action:**
+- Refactor state-to-storage sync into a centralized `useEffect` guarded by an `isInitializedRef`.
+- Use functional state updates for all operations to eliminate redundant storage reads.
+- Hoist all component definitions to the top level or separate files.
+- Hoist pure utility functions (regex, string processing) outside component bodies to avoid redundant re-allocations.

@@ -13,6 +13,29 @@ interface BulkGenerateFormProps {
   initialLevel?: QuestionLevel | null;
 }
 
+const processLatex = (text: string) => {
+    if (!text) return "";
+    let processed = text;
+    processed = processed.replace(/\\frac\{([^{}]+)\}\[([^{}]+)\]/g, '\\frac{$1}{$2}');
+    processed = processed.replace(/\\frac\{([^{}]+)\}\[([^{}]+)\}/g, '\\frac{$1}{$2}');
+    processed = processed.replace(/\\frac\{([^{}]+)\}\{([^{}]+)\]/g, '\\frac{$1}{$2}');
+    processed = processed.replace(/\\frac\[([^{}]+)\]\{([^{}]+)\}/g, '\\frac{$1}{$2}');
+    processed = processed.replace(/(?<!\$|\d)(\d+\^\{[a-zA-Z]+\})(?!\$)/g, '$$$1$$');
+    processed = processed.replace(/\$\$(\d+\^\{.*?\})\$\$/g, '$$$1$$');
+    return processed;
+};
+
+const renderPreviewText = (text: string) => {
+    const processed = processLatex(text);
+    const parts = processed.split(/(\*\*.*?\*\*)/g).filter(part => part !== '');
+    return parts.map((part, i) => {
+        if (part.startsWith('**') && part.endsWith('**')) {
+            return <strong key={i} className="font-bold text-slate-900 dark:text-white">{part.slice(2, -2)}</strong>;
+        }
+        return <span key={i}>{part}</span>;
+    });
+};
+
 const BulkGenerateForm: React.FC<BulkGenerateFormProps> = ({ onCancel, onAddQuestions, disabled, existingQuestions, initialLevel }) => {
   // Input Mode: 'text' or 'pdf' or 'excel'
   const [inputMode, setInputMode] = useState<'text' | 'pdf' | 'excel'>('text');
@@ -116,28 +139,6 @@ const BulkGenerateForm: React.FC<BulkGenerateFormProps> = ({ onCancel, onAddQues
     }
   }, [generatedQuestions, studyNotes, previewTab]);
 
-  const processLatex = (text: string) => {
-    if (!text) return "";
-    let processed = text;
-    processed = processed.replace(/\\frac\{([^{}]+)\}\[([^{}]+)\]/g, '\\frac{$1}{$2}');
-    processed = processed.replace(/\\frac\{([^{}]+)\}\[([^{}]+)\}/g, '\\frac{$1}{$2}');
-    processed = processed.replace(/\\frac\{([^{}]+)\}\{([^{}]+)\]/g, '\\frac{$1}{$2}');
-    processed = processed.replace(/\\frac\[([^{}]+)\]\{([^{}]+)\}/g, '\\frac{$1}{$2}');
-    processed = processed.replace(/(?<!\$|\d)(\d+\^\{[a-zA-Z]+\})(?!\$)/g, '$$$1$$');
-    processed = processed.replace(/\$\$(\d+\^\{.*?\})\$\$/g, '$$$1$$');
-    return processed;
-  };
-
-  const renderPreviewText = (text: string) => {
-    const processed = processLatex(text);
-    const parts = processed.split(/(\*\*.*?\*\*)/g).filter(part => part !== '');
-    return parts.map((part, i) => {
-        if (part.startsWith('**') && part.endsWith('**')) {
-            return <strong key={i} className="font-bold text-slate-900 dark:text-white">{part.slice(2, -2)}</strong>;
-        }
-        return <span key={i}>{part}</span>;
-    });
-  };
 
   const extractPrefix = (code: string | undefined) => {
       if (!code) return '';
