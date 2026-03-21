@@ -4,6 +4,7 @@ import { Question, QuizMode } from '../types';
 import Icon from './Icon';
 import Spinner from './Spinner';
 import { getExplanationWithAi } from '../services/geminiService';
+import { processLatex, renderTextWithBold } from '../lib/utils';
 
 interface QuestionCardProps {
   question: Question;
@@ -84,18 +85,6 @@ const QuestionCard: React.FC<QuestionCardProps> = ({
       ? parseInt(question.correct_answer_index, 10) 
       : question.correct_answer_index;
 
-  const processLatex = (text: string) => {
-      if (!text) return "";
-      let processed = text;
-      processed = processed.replace(/\\frac\{([^{}]+)\}\[([^{}]+)\]/g, '\\frac{$1}{$2}');
-      processed = processed.replace(/\\frac\{([^{}]+)\}\[([^{}]+)\}/g, '\\frac{$1}{$2}');
-      processed = processed.replace(/\\frac\{([^{}]+)\}\{([^{}]+)\]/g, '\\frac{$1}{$2}');
-      processed = processed.replace(/\\frac\[([^{}]+)\]\{([^{}]+)\}/g, '\\frac{$1}{$2}');
-      processed = processed.replace(/(?<!\$|\d)(\d+\^\{[a-zA-Z]+\})(?!\$)/g, '$$$1$$');
-      processed = processed.replace(/\$\$(\d+\^\{.*?\})\$\$/g, '$$$1$$');
-      return processed;
-  };
-
   const formattedQuestion = useMemo(() => {
       if (!question.question) return "";
       let text = processLatex(question.question);
@@ -167,48 +156,6 @@ const QuestionCard: React.FC<QuestionCardProps> = ({
               return <strong key={i} className="font-bold text-stone-900 dark:text-white">{part.slice(2, -2)}</strong>;
           }
           return <span key={i}>{part}</span>;
-      });
-  };
-
-  const renderTextWithBold = (text: string) => {
-      const latexText = processLatex(text);
-      const parts = latexText.split(/(\*\*.*?\*\*)/g).filter(part => part !== '');
-      
-      const SECTION_HEADERS = [
-          'Correct Answer:',
-          'Detailed Explanation:',
-          'Core Concept:',
-          'Why other options are incorrect:',
-          'Explanation:'
-      ];
-
-      return parts.map((part, i) => {
-        if (part.startsWith('**') && part.endsWith('**')) {
-            const content = part.slice(2, -2);
-            const isHeader = SECTION_HEADERS.some(header => content.includes(header));
-            
-            if (isHeader) {
-                return <strong key={i} className="font-bold text-indigo-700 dark:text-indigo-300 block mt-5 mb-2 text-sm tracking-wide uppercase">{content}</strong>;
-            } else {
-                return <strong key={i} className="font-bold text-stone-900 dark:text-stone-100">{content}</strong>;
-            }
-        }
-        
-        let content = part;
-        if (i > 0 && parts[i-1].startsWith('**') && parts[i-1].endsWith('**')) {
-             const prevContent = parts[i-1].slice(2, -2);
-             if (SECTION_HEADERS.some(header => prevContent.includes(header))) {
-                 content = content.trimStart();
-             }
-        }
-        if (i < parts.length - 1 && parts[i+1].startsWith('**') && parts[i+1].endsWith('**')) {
-             const nextContent = parts[i+1].slice(2, -2);
-             if (SECTION_HEADERS.some(header => nextContent.includes(header))) {
-                content = content.trimEnd();
-             }
-        }
-
-        return <span key={i} className="text-stone-700 dark:text-stone-300">{content}</span>;
       });
   };
 
@@ -309,7 +256,7 @@ const QuestionCard: React.FC<QuestionCardProps> = ({
                 {isExplanationOpen && (
                      <div className="px-4 pb-4 pt-0 sm:px-6 sm:pb-6">
                         <div className="text-stone-700 dark:text-stone-300 leading-7 text-sm sm:text-base whitespace-pre-wrap text-justify break-words border-t border-indigo-100 dark:border-indigo-900/20 pt-4">
-                            {renderTextWithBold(explanation)}
+                            {renderTextWithBold(explanation, true)}
                         </div>
                     </div>
                 )}

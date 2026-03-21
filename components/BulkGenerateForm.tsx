@@ -4,6 +4,7 @@ import { Question, QuestionLevel, SUBTOPIC_SUGGESTIONS, SUBTOPIC_HIERARCHY } fro
 import Icon from './Icon';
 import Spinner from './Spinner';
 import { generateMcqsFromText, extractRawQuestionsFromText } from '../services/geminiService';
+import { processLatex } from '../lib/utils';
 
 interface BulkGenerateFormProps {
   onCancel: () => void;
@@ -115,18 +116,6 @@ const BulkGenerateForm: React.FC<BulkGenerateFormProps> = ({ onCancel, onAddQues
          }, 100);
     }
   }, [generatedQuestions, studyNotes, previewTab]);
-
-  const processLatex = (text: string) => {
-    if (!text) return "";
-    let processed = text;
-    processed = processed.replace(/\\frac\{([^{}]+)\}\[([^{}]+)\]/g, '\\frac{$1}{$2}');
-    processed = processed.replace(/\\frac\{([^{}]+)\}\[([^{}]+)\}/g, '\\frac{$1}{$2}');
-    processed = processed.replace(/\\frac\{([^{}]+)\}\{([^{}]+)\]/g, '\\frac{$1}{$2}');
-    processed = processed.replace(/\\frac\[([^{}]+)\]\{([^{}]+)\}/g, '\\frac{$1}{$2}');
-    processed = processed.replace(/(?<!\$|\d)(\d+\^\{[a-zA-Z]+\})(?!\$)/g, '$$$1$$');
-    processed = processed.replace(/\$\$(\d+\^\{.*?\})\$\$/g, '$$$1$$');
-    return processed;
-  };
 
   const renderPreviewText = (text: string) => {
     const processed = processLatex(text);
