@@ -11,3 +11,9 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2025-05-15 - Centralized Persistence Anti-pattern
+
+**Learning:** Performing synchronous `localStorage.setItem` calls inside every state-changing handler (add, update, delete) is inefficient as it triggers O(N) serialization on every single change and often forces state updaters to be impure (by accessing external state or performing side effects).
+
+**Action:** Centralize persistence in a dedicated `useEffect` that watches the state, guarded by an `isInitializedRef`. This ensures handlers remain pure, "optimistic" UI updates are fast, and persistence happens once per state change.
