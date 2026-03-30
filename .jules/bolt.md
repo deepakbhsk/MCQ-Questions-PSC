@@ -11,3 +11,15 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2025-05-16 - Root State Management and Persistence
+
+**Learning:**
+1. **Centralized Persistence**: Manual `localStorage` synchronization within CRUD handlers is O(N) and blocks the main thread. Moving persistence to a single `useEffect` that watches the state makes handlers pure and much faster.
+2. **Initialization Guard**: Using an `isInitializedRef` (useRef) is critical when combining local storage with remote fetching. It prevents the app from "cleaning" the local storage with an empty initial state before the data actually arrives.
+3. **Component Definition Hoisting**: Defining components (like `ErrorBanner`) inside the render body of another component is a performance killer, causing complete unmount/remount on every parent render. Always hoist them to the top level.
+
+**Action:**
+- Use the `isInitializedRef` pattern for all state-to-storage synchronization.
+- Audit all functional state updaters to ensure they are side-effect free.
+- Ensure no sub-components are defined within render functions.
