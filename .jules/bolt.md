@@ -11,3 +11,12 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2025-05-16 - Inline Component Definition Anti-pattern
+
+**Learning:**
+Defining a component (like `ErrorBanner`) inside the render function of another component (like `App`) is a major performance bottleneck. React treats the inline component as a new type on every render of the parent, forcing a full unmount and remount of the component and its entire DOM subtree, rather than a simple update. This destroys local state and causes visible flicker or performance lag.
+
+**Action:**
+- Always hoist component definitions out of the render loop.
+- Use `React.memo` for these hoisted components if they depend on stable props to further optimize.
