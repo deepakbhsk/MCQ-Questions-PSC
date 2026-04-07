@@ -11,3 +11,9 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2025-05-16 - Hoisting for Reconciliation Efficiency
+
+**Learning:** Defining components inside another component's render function (even as arrow functions) is a major anti-pattern. React sees it as a brand new component type on every render, forcing a full unmount and remount of that subtree, destroying internal state and breaking optimizations like `React.memo`.
+
+**Action:** Always hoist sub-components to the top level or separate files. Use `React.memo` on these hoisted components and pass data via stable props.
