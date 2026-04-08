@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { UserRole, Question, SyncStatus, SyncOperation } from './types';
 import Header from './components/Header';
 import Quiz from './components/Quiz';
@@ -12,6 +12,33 @@ import { Session } from '@supabase/supabase-js';
 const QUESTIONS_STORAGE_KEY = 'psc-mcq-questions';
 const SYNC_QUEUE_STORAGE_KEY = 'psc-mcq-sync-queue';
 const ADMIN_EMAIL = 'deepakbhaskarank01@gmail.com';
+
+const ErrorBanner = React.memo(({
+  error,
+  isWritePermissionError,
+  isReplicaIdentityError,
+  onRetry
+}: {
+  error: string | null,
+  isWritePermissionError: boolean,
+  isReplicaIdentityError: boolean,
+  onRetry: () => void
+}) => error && !isWritePermissionError && !isReplicaIdentityError ? (
+  <div className="mb-6 p-4 bg-rose-50 dark:bg-rose-900/10 border border-rose-100 dark:border-rose-800/30 rounded-xl flex items-center justify-between animate-fade-in">
+      <div className="flex items-center gap-3">
+          <div className="p-2 bg-rose-100 dark:bg-rose-800/30 rounded-full text-rose-600 dark:text-rose-400">
+               <Icon name="lightning" className="w-4 h-4" />
+          </div>
+          <div>
+              <p className="text-sm font-bold text-rose-800 dark:text-rose-300">Connection Issue</p>
+              <p className="text-xs text-rose-600 dark:text-rose-400">Showing cached data. Updates may be delayed.</p>
+          </div>
+      </div>
+      <button onClick={onRetry} className="px-3 py-1.5 bg-white dark:bg-stone-800 text-rose-600 dark:text-rose-400 text-xs font-bold rounded-lg border border-rose-100 dark:border-rose-800 hover:bg-rose-50 dark:hover:bg-rose-900/30 transition-colors">
+          Retry
+      </button>
+  </div>
+) : null);
 
 // #region Local Storage Helpers
 const getStoredQuestions = (): Question[] => {
@@ -97,24 +124,17 @@ const App: React.FC = () => {
   const [isWritePermissionError, setIsWritePermissionError] = useState(false);
   const [isReplicaIdentityError, setIsReplicaIdentityError] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
-  const [isDarkMode, setIsDarkMode] = useState(false);
-  
-  const [navKey, setNavKey] = useState(0);
-
-  useEffect(() => {
+  const [isDarkMode, setIsDarkMode] = useState(() => {
     const storedTheme = localStorage.getItem('theme');
     const systemPrefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-    
-    if (storedTheme === 'dark' || (!storedTheme && systemPrefersDark)) {
-      setIsDarkMode(true);
-      document.documentElement.classList.add('dark');
-    } else {
-      setIsDarkMode(false);
-      document.documentElement.classList.remove('dark');
-    }
-  }, []);
+    const isDark = storedTheme === 'dark' || (!storedTheme && systemPrefersDark);
+    if (isDark) document.documentElement.classList.add('dark');
+    return isDark;
+  });
 
-  const toggleTheme = () => {
+  const [navKey, setNavKey] = useState(0);
+
+  const toggleTheme = useCallback(() => {
     setIsDarkMode(prev => {
       const newMode = !prev;
       if (newMode) {
@@ -126,11 +146,11 @@ const App: React.FC = () => {
       }
       return newMode;
     });
-  };
+  }, []);
   
-  const handleLogoClick = () => {
+  const handleLogoClick = useCallback(() => {
     setNavKey(prev => prev + 1);
-  };
+  }, []);
 
   useEffect(() => {
     const handleSession = (session: Session | null) => {
@@ -430,13 +450,14 @@ const App: React.FC = () => {
     processSyncQueue();
   }, [processSyncQueue]);
   
-  const handleSignOut = async () => {
+  const handleSignOut = useCallback(async () => {
     const { error } = await supabase.auth.signOut();
     if (error) {
       console.error('Error signing out:', error);
     }
-  };
+  }, []);
 
+  const handleRetry = useCallback(() => fetchQuestions(false), [fetchQuestions]);
 
   const renderContent = () => {
     if (isLoading) {
@@ -469,31 +490,24 @@ const App: React.FC = () => {
       );
     }
     
-    const ErrorBanner = () => error && !isWritePermissionError && !isReplicaIdentityError ? (
-         <div className="mb-6 p-4 bg-rose-50 dark:bg-rose-900/10 border border-rose-100 dark:border-rose-800/30 rounded-xl flex items-center justify-between animate-fade-in">
-            <div className="flex items-center gap-3">
-                <div className="p-2 bg-rose-100 dark:bg-rose-800/30 rounded-full text-rose-600 dark:text-rose-400">
-                     <Icon name="lightning" className="w-4 h-4" />
-                </div>
-                <div>
-                    <p className="text-sm font-bold text-rose-800 dark:text-rose-300">Connection Issue</p>
-                    <p className="text-xs text-rose-600 dark:text-rose-400">Showing cached data. Updates may be delayed.</p>
-                </div>
-            </div>
-            <button onClick={() => fetchQuestions(false)} className="px-3 py-1.5 bg-white dark:bg-stone-800 text-rose-600 dark:text-rose-400 text-xs font-bold rounded-lg border border-rose-100 dark:border-rose-800 hover:bg-rose-50 dark:hover:bg-rose-900/30 transition-colors">
-                Retry
-            </button>
-        </div>
-    ) : null;
-    
     return role === UserRole.USER ? (
       <>
-        <ErrorBanner />
+        <ErrorBanner
+          error={error}
+          isWritePermissionError={isWritePermissionError}
+          isReplicaIdentityError={isReplicaIdentityError}
+          onRetry={handleRetry}
+        />
         <Quiz key={navKey} questions={questions} userId={session.user.id} />
       </>
     ) : (
       <>
-        <ErrorBanner />
+        <ErrorBanner
+          error={error}
+          isWritePermissionError={isWritePermissionError}
+          isReplicaIdentityError={isReplicaIdentityError}
+          onRetry={handleRetry}
+        />
         <AdminDashboard
             key={navKey}
             questions={questions}
@@ -510,7 +524,7 @@ const App: React.FC = () => {
     );
   }
 
-  const isAdmin = session?.user?.email === ADMIN_EMAIL;
+  const isAdmin = useMemo(() => session?.user?.email === ADMIN_EMAIL, [session]);
 
   return (
     <div className="min-h-screen font-sans text-stone-800 dark:text-stone-100 antialiased selection:bg-indigo-100 selection:text-indigo-900 dark:selection:bg-indigo-900/50 dark:selection:text-indigo-100">
