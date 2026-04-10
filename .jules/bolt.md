@@ -11,3 +11,15 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2025-05-22 - Stabilizing Root Component and Prop Drilling
+
+**Learning:**
+1. **Component Hoisting**: Defining components (like `ErrorBanner`) inside the render cycle of another component is a major performance killer. It forces React to treat the component as a new type on every render, triggering full unmount/remount cycles. Hoisting them to the top level and using `React.memo` ensures they only re-render when their data actually changes.
+2. **Lazy State Initialization**: Using a functional initializer for state that depends on `localStorage` (like `isDarkMode`) eliminates the "double-render" on mount and prevents UI flickering by applying side effects (like adding CSS classes to `<html>`) before the first paint.
+3. **Stable Reference Chain**: `React.memo` on child components is only effective if all function props are stabilized with `useCallback`. A single unstable reference in a prop list can invalidate memoization for the entire subtree.
+
+**Action:**
+- Audit for components defined within render functions and hoist them.
+- Use functional initializers for state derived from external APIs or storage.
+- Ensure a complete chain of `useCallback` and `React.memo` for all props passed to heavy components like `Quiz` or `Header`.
