@@ -11,3 +11,11 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2025-05-16 - Eliminating Component Redeclaration in Render Functions
+
+**Learning:**
+Defining a component (like `ErrorBanner`) inside a render helper function within another component (like `App.tsx`) is a major performance anti-pattern. React treats the newly defined function as a brand new component type on every render of the parent, causing the entire subtree to unmount and remount. This destroys local state and triggers expensive DOM operations.
+
+**Action:**
+Hoist component definitions to the module scope or at least outside the parent component's render flow. Use `React.memo` for these hoisted components and pass data via stable props (stabilized with `useMemo` or `useCallback`) to maximize efficiency.
