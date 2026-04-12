@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { UserRole, Question, SyncStatus, SyncOperation } from './types';
 import Header from './components/Header';
 import Quiz from './components/Quiz';
@@ -12,6 +12,31 @@ import { Session } from '@supabase/supabase-js';
 const QUESTIONS_STORAGE_KEY = 'psc-mcq-questions';
 const SYNC_QUEUE_STORAGE_KEY = 'psc-mcq-sync-queue';
 const ADMIN_EMAIL = 'deepakbhaskarank01@gmail.com';
+
+interface ErrorBannerProps {
+  error: string | null;
+  isWritePermissionError: boolean;
+  isReplicaIdentityError: boolean;
+  onRetry: () => void;
+}
+
+const ErrorBanner: React.FC<ErrorBannerProps> = React.memo(({ error, isWritePermissionError, isReplicaIdentityError, onRetry }) =>
+  error && !isWritePermissionError && !isReplicaIdentityError ? (
+     <div className="mb-6 p-4 bg-rose-50 dark:bg-rose-900/10 border border-rose-100 dark:border-rose-800/30 rounded-xl flex items-center justify-between animate-fade-in">
+        <div className="flex items-center gap-3">
+            <div className="p-2 bg-rose-100 dark:bg-rose-800/30 rounded-full text-rose-600 dark:text-rose-400">
+                 <Icon name="lightning" className="w-4 h-4" />
+            </div>
+            <div>
+                <p className="text-sm font-bold text-rose-800 dark:text-rose-300">Connection Issue</p>
+                <p className="text-xs text-rose-600 dark:text-rose-400">Showing cached data. Updates may be delayed.</p>
+            </div>
+        </div>
+        <button onClick={onRetry} className="px-3 py-1.5 bg-white dark:bg-stone-800 text-rose-600 dark:text-rose-400 text-xs font-bold rounded-lg border border-rose-100 dark:border-rose-800 hover:bg-rose-50 dark:hover:bg-rose-900/30 transition-colors">
+            Retry
+        </button>
+    </div>
+) : null);
 
 // #region Local Storage Helpers
 const getStoredQuestions = (): Question[] => {
@@ -97,24 +122,22 @@ const App: React.FC = () => {
   const [isWritePermissionError, setIsWritePermissionError] = useState(false);
   const [isReplicaIdentityError, setIsReplicaIdentityError] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
-  const [isDarkMode, setIsDarkMode] = useState(false);
-  
-  const [navKey, setNavKey] = useState(0);
-
-  useEffect(() => {
+  const isInitializedRef = useRef(false);
+  const [isDarkMode, setIsDarkMode] = useState(() => {
     const storedTheme = localStorage.getItem('theme');
     const systemPrefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-    
-    if (storedTheme === 'dark' || (!storedTheme && systemPrefersDark)) {
-      setIsDarkMode(true);
+    const isDark = storedTheme === 'dark' || (!storedTheme && systemPrefersDark);
+    if (isDark) {
       document.documentElement.classList.add('dark');
     } else {
-      setIsDarkMode(false);
       document.documentElement.classList.remove('dark');
     }
-  }, []);
+    return isDark;
+  });
 
-  const toggleTheme = () => {
+  const [navKey, setNavKey] = useState(0);
+
+  const toggleTheme = useCallback(() => {
     setIsDarkMode(prev => {
       const newMode = !prev;
       if (newMode) {
@@ -126,29 +149,29 @@ const App: React.FC = () => {
       }
       return newMode;
     });
-  };
+  }, []);
   
-  const handleLogoClick = () => {
+  const handleLogoClick = useCallback(() => {
     setNavKey(prev => prev + 1);
-  };
+  }, []);
 
   useEffect(() => {
-    const handleSession = (session: Session | null) => {
-        setSession(session);
-        if (session?.user?.email === ADMIN_EMAIL) {
+    const handleSession = (currentSession: Session | null) => {
+        setSession(currentSession);
+        if (currentSession?.user?.email === ADMIN_EMAIL) {
             setRole(UserRole.ADMIN);
         } else {
             setRole(UserRole.USER);
         }
     };
 
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      handleSession(session);
+    supabase.auth.getSession().then(({ data: { session: currentSession } }) => {
+      handleSession(currentSession);
       setIsLoading(false);
     });
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      handleSession(session);
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, currentSession) => {
+      handleSession(currentSession);
     });
 
     return () => subscription.unsubscribe()
@@ -294,8 +317,13 @@ const App: React.FC = () => {
       setError(`Failed to fetch questions: ${formattedError}`);
     } finally {
       if (showLoading) setIsLoading(false);
+      isInitializedRef.current = true;
     }
   }, []);
+
+  const handleRetry = useCallback(() => {
+    fetchQuestions(false);
+  }, [fetchQuestions]);
 
   useEffect(() => {
     if (!supabase) {
@@ -320,14 +348,18 @@ const App: React.FC = () => {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session]);
 
+  useEffect(() => {
+      if (isInitializedRef.current) {
+          setStoredQuestions(questions);
+      }
+  }, [questions]);
+
 
   const addQuestion = useCallback(async (newQuestion: Omit<Question, 'id' | 'created_at'>) => {
     const tempId = `temp-${crypto.randomUUID()}`;
     const questionForState: Question = { ...newQuestion, id: tempId, created_at: new Date().toISOString() };
 
-    const updatedQuestions = [...getStoredQuestions(), questionForState];
-    setQuestions(updatedQuestions);
-    setStoredQuestions(updatedQuestions);
+    setQuestions(prev => [...prev, questionForState]);
 
     const newOp: SyncOperation = { type: 'create', payload: newQuestion, tempId };
     updateSyncQueue([...getSyncQueue(), newOp]);
@@ -348,18 +380,14 @@ const App: React.FC = () => {
         newOps.push({ type: 'create', payload: q, tempId });
     });
     
-    const updatedQuestions = [...getStoredQuestions(), ...questionsForState];
-    setQuestions(updatedQuestions);
-    setStoredQuestions(updatedQuestions);
+    setQuestions(prev => [...prev, ...questionsForState]);
 
     updateSyncQueue([...getSyncQueue(), ...newOps]);
     processSyncQueue();
   }, [processSyncQueue]);
 
   const updateQuestion = useCallback(async (updatedQuestion: Question) => {
-    const updatedQuestions = getStoredQuestions().map(q => q.id === updatedQuestion.id ? updatedQuestion : q);
-    setQuestions(updatedQuestions);
-    setStoredQuestions(updatedQuestions);
+    setQuestions(prev => prev.map(q => q.id === updatedQuestion.id ? updatedQuestion : q));
 
     const newOp: SyncOperation = { type: 'update', payload: updatedQuestion };
     updateSyncQueue([...getSyncQueue(), newOp]);
@@ -368,12 +396,9 @@ const App: React.FC = () => {
   }, [processSyncQueue]);
 
   const updateQuestions = useCallback(async (updatedQuestionsList: Question[]) => {
-    const currentQuestions = getStoredQuestions();
     const updatesMap = new Map(updatedQuestionsList.map(q => [q.id, q]));
     
-    const newQuestions = currentQuestions.map(q => updatesMap.get(q.id) || q);
-    setQuestions(newQuestions);
-    setStoredQuestions(newQuestions);
+    setQuestions(prev => prev.map(q => updatesMap.get(q.id) || q));
 
     const newOps: SyncOperation[] = updatedQuestionsList.map(q => ({
         type: 'update',
@@ -385,9 +410,7 @@ const App: React.FC = () => {
   }, [processSyncQueue]);
 
   const deleteQuestion = useCallback(async (questionId: string) => {
-    const updatedQuestions = getStoredQuestions().filter(q => q.id !== questionId);
-    setQuestions(updatedQuestions);
-    setStoredQuestions(updatedQuestions);
+    setQuestions(prev => prev.filter(q => q.id !== questionId));
     
     const currentQueue = getSyncQueue();
     
@@ -406,11 +429,9 @@ const App: React.FC = () => {
   }, [processSyncQueue]);
 
   const deleteQuestions = useCallback(async (questionIds: string[]) => {
-    const updatedQuestions = getStoredQuestions().filter(q => !questionIds.includes(q.id));
-    setQuestions(updatedQuestions);
-    setStoredQuestions(updatedQuestions);
-
     const idsToDeleteSet = new Set(questionIds);
+    setQuestions(prev => prev.filter(q => !idsToDeleteSet.has(q.id)));
+
     let currentQueue = getSyncQueue();
 
     const filteredQueue = currentQueue.filter(op => {
@@ -430,12 +451,12 @@ const App: React.FC = () => {
     processSyncQueue();
   }, [processSyncQueue]);
   
-  const handleSignOut = async () => {
+  const handleSignOut = useCallback(async () => {
     const { error } = await supabase.auth.signOut();
     if (error) {
       console.error('Error signing out:', error);
     }
-  };
+  }, []);
 
 
   const renderContent = () => {
@@ -460,7 +481,7 @@ const App: React.FC = () => {
             <h2 className="text-2xl font-bold mb-2">Oops! An Error Occurred</h2>
             <p className="whitespace-pre-wrap text-sm mb-4">{error}</p>
             <button 
-                onClick={() => fetchQuestions(true)}
+                onClick={handleRetry}
                 className="px-6 py-3 bg-rose-600 text-white rounded-lg font-bold text-sm hover:bg-rose-700 transition-colors shadow-sm"
             >
                 Retry Fetching
@@ -469,31 +490,24 @@ const App: React.FC = () => {
       );
     }
     
-    const ErrorBanner = () => error && !isWritePermissionError && !isReplicaIdentityError ? (
-         <div className="mb-6 p-4 bg-rose-50 dark:bg-rose-900/10 border border-rose-100 dark:border-rose-800/30 rounded-xl flex items-center justify-between animate-fade-in">
-            <div className="flex items-center gap-3">
-                <div className="p-2 bg-rose-100 dark:bg-rose-800/30 rounded-full text-rose-600 dark:text-rose-400">
-                     <Icon name="lightning" className="w-4 h-4" />
-                </div>
-                <div>
-                    <p className="text-sm font-bold text-rose-800 dark:text-rose-300">Connection Issue</p>
-                    <p className="text-xs text-rose-600 dark:text-rose-400">Showing cached data. Updates may be delayed.</p>
-                </div>
-            </div>
-            <button onClick={() => fetchQuestions(false)} className="px-3 py-1.5 bg-white dark:bg-stone-800 text-rose-600 dark:text-rose-400 text-xs font-bold rounded-lg border border-rose-100 dark:border-rose-800 hover:bg-rose-50 dark:hover:bg-rose-900/30 transition-colors">
-                Retry
-            </button>
-        </div>
-    ) : null;
-    
     return role === UserRole.USER ? (
       <>
-        <ErrorBanner />
+        <ErrorBanner
+          error={error}
+          isWritePermissionError={isWritePermissionError}
+          isReplicaIdentityError={isReplicaIdentityError}
+          onRetry={handleRetry}
+        />
         <Quiz key={navKey} questions={questions} userId={session.user.id} />
       </>
     ) : (
       <>
-        <ErrorBanner />
+        <ErrorBanner
+          error={error}
+          isWritePermissionError={isWritePermissionError}
+          isReplicaIdentityError={isReplicaIdentityError}
+          onRetry={handleRetry}
+        />
         <AdminDashboard
             key={navKey}
             questions={questions}
@@ -510,7 +524,7 @@ const App: React.FC = () => {
     );
   }
 
-  const isAdmin = session?.user?.email === ADMIN_EMAIL;
+  const isAdmin = useMemo(() => session?.user?.email === ADMIN_EMAIL, [session]);
 
   return (
     <div className="min-h-screen font-sans text-stone-800 dark:text-stone-100 antialiased selection:bg-indigo-100 selection:text-indigo-900 dark:selection:bg-indigo-900/50 dark:selection:text-indigo-100">
