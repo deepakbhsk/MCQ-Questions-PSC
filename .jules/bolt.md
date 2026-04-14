@@ -11,3 +11,15 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2025-05-16 - Root Component Optimization and O(N) Reductions
+
+**Learning:**
+1. **Component Hoisting**: Defining a component (like `ErrorBanner`) inside the render body of a parent (like `App.tsx`) is a major performance killer. React treats it as a brand-new component type on every render, forcing a full unmount and remount. Hoisting it and using `React.memo` ensures stable component identity.
+2. **Set vs Array for Filtering**: Using `.includes()` inside a `.filter()` creates an O(N * M) bottleneck. Converting the "to-be-removed" list into a `Set` before filtering reduces this to O(N + M), which is critical for batch operations on large datasets.
+3. **Render-phase List Computations**: Lists derived from large state arrays (like `questions`) via `.filter().map().sort()` should always be wrapped in `useMemo`. Even if the component itself is small, these O(N log N) operations add up in high-frequency re-renders.
+
+**Action:**
+- Audit root-level components for nested component definitions and hoist them immediately.
+- Always use `Set` for membership checks during batch filtering or deletion.
+- Memoize any list transformations that involve `.sort()` or multiple iterations.

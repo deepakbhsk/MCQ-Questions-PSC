@@ -300,14 +300,30 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
       setCustomQuiz(null);
   };
 
-  const renderLevelView = () => {
-    if (!path.level) return null;
-    const exams = Array.from(new Set(
+  const exams = useMemo(() => {
+    if (!path.level) return [];
+    return Array.from(new Set(
         questions
         .filter(q => q.level === path.level)
         .map(q => q.name)
         .filter(Boolean) as string[]
     )).sort();
+  }, [questions, path.level]);
+
+  const sets = useMemo(() => {
+    if (!path.level || !path.exam) return [];
+    const setsMap = new Map<string, number>();
+    questions
+      .filter(q => q.level === path.level && q.name === path.exam)
+      .forEach(q => {
+           const prefix = q.code ? (q.code.split('-').slice(0, -1).join('-') || q.code.split('-')[0]) : 'Uncategorized';
+           setsMap.set(prefix, (setsMap.get(prefix) || 0) + 1);
+      });
+    return Array.from(setsMap.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+  }, [questions, path.level, path.exam]);
+
+  const renderLevelView = () => {
+    if (!path.level) return null;
 
     return (
         <div className="animate-fade-in pb-20">
@@ -351,14 +367,6 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
 
   const renderExamView = () => {
       if (!path.level || !path.exam) return null;
-      const sets = new Map<string, number>(); 
-      questions
-        .filter(q => q.level === path.level && q.name === path.exam)
-        .forEach(q => {
-             const prefix = q.code ? (q.code.split('-').slice(0, -1).join('-') || q.code.split('-')[0]) : 'Uncategorized';
-             sets.set(prefix, (sets.get(prefix) || 0) + 1);
-        });
-      const sortedSets = Array.from(sets.entries()).sort((a, b) => a[0].localeCompare(b[0]));
 
       return (
         <div className="animate-fade-in pb-20">
@@ -369,7 +377,7 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
             <h2 className="text-2xl font-bold text-stone-900 dark:text-white mb-6 tracking-tight">{path.exam}</h2>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                {sortedSets.map(([prefix, count]) => (
+                {sets.map(([prefix, count]) => (
                     <button
                         key={prefix}
                         onClick={() => handleSetSelect(prefix)}
