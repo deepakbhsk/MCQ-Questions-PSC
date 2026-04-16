@@ -11,3 +11,15 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2025-05-16 - Optimizing App Lifecycle and Expensive List Calculations
+
+**Learning:**
+1. **Component Hoisting**: Defining a component (like `ErrorBanner`) inside a render function or another component's body is a performance killer. React treats it as a new component type on every render, forcing a full unmount/remount of the entire subtree. Hoisting it outside and using `React.memo` ensures it only updates when its props change.
+2. **Top-Level useMemo for Views**: In complex view components like `Quiz.tsx`, O(N) operations (filtering, mapping, sorting) that prepare data for specific sub-views should be memoized at the top level. This prevents expensive recalculations during unrelated state updates (like navigation key changes or sync status updates).
+3. **Memoization Stability**: `React.memo` on a child is only effective if the parent provides stable function references via `useCallback` and stable objects via `useMemo`.
+
+**Action:**
+- Audit `render` methods for inline component definitions and hoist them.
+- Identify O(N) data transformations in sub-render functions and move them to top-level `useMemo` hooks.
+- Ensure the "Memoization Triad" (Memoized Child + Stable Props + Stable Handlers) is complete for all major view components.
