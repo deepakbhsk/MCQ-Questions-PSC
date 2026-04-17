@@ -16,6 +16,10 @@ interface HeaderProps {
   onLogoClick: () => void;
 }
 
+/**
+ * Performance Optimization: Wrapped in React.memo to prevent unnecessary re-renders
+ * when parent state (like questions list) changes but props remain stable.
+ */
 const Header: React.FC<HeaderProps> = ({ 
     currentRole, 
     onRoleChange, 
@@ -140,4 +144,4 @@ const Header: React.FC<HeaderProps> = ({
   );
 };
 
-export default Header;
+export default React.memo(Header);

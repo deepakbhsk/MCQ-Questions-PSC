@@ -27,6 +27,10 @@ const levelVisuals: Record<QuestionLevel, { icon: React.ComponentProps<typeof Ic
     [QuestionLevel.TOPIC]: { icon: 'lightBulb', color: 'text-sky-700 dark:text-sky-400', bg: 'bg-sky-50 dark:bg-sky-900/10', border: 'border-sky-200 dark:border-sky-800' },
 };
 
+/**
+ * Performance Optimization: Wrapped in React.memo to prevent heavy re-renders
+ * (including LaTeX processing in children) when unrelated App state changes.
+ */
 const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
   const [view, setView] = useState<ViewState>('intro');
   const [dailyQuote, setDailyQuote] = useState<Quote | null>(null);
@@ -778,4 +782,4 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
   );
 };
 
-export default Quiz;
+export default React.memo(Quiz);
