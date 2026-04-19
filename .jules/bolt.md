@@ -11,3 +11,13 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2025-05-16 - Memoizing Derived Data in Heavy Components
+
+**Learning:**
+Large functional components (like `Quiz.tsx`) that use helper functions to compute UI segments often hide expensive O(N) data transformations (filtering, sorting, mapping) within those helpers. Since these helpers are called on every render, they can cause significant lag during state transitions (e.g., navigating between views), even if the underlying data hasn't changed.
+
+**Action:**
+- Audit render helper functions (e.g., `renderLevelView`, `renderExamView`) for embedded logic that derives new arrays or objects from props.
+- Lift these derivations into `useMemo` at the component's top level to ensure they are only recalculated when their specific source data changes.
+- Pair this with `React.memo` on the component itself to maximize the benefit of stable derived data.
