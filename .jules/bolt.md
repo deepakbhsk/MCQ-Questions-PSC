@@ -11,3 +11,9 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2026-04-20 - Component Definition Anti-pattern
+
+**Learning:** Defining a component inside the render function (or a render helper function) of another component is a critical performance bug. React sees a new component *type* on every render, leading to a complete unmount and remount of the entire subtree, losing state and destroying performance.
+
+**Action:** Always define components at the top level of the file or in a separate file. Pass data via props and use `React.memo` for optimization.
