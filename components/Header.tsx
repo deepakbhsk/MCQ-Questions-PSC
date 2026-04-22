@@ -140,4 +140,5 @@ const Header: React.FC<HeaderProps> = ({
   );
 };
 
-export default Header;
+// Performance Optimization: Wrapped Header in React.memo to prevent unnecessary re-renders when the parent application state changes.
+export default React.memo(Header);

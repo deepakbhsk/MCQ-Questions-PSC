@@ -55,6 +55,30 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
 
   const notesRef = useRef<HTMLDivElement>(null);
 
+  // Performance Optimization: Memoized exams derivation to avoid redundant O(N) calculations and re-renders.
+  const exams = useMemo(() => {
+    if (!path.level) return [];
+    return Array.from(new Set(
+        questions
+        .filter(q => q.level === path.level)
+        .map(q => q.name)
+        .filter(Boolean) as string[]
+    )).sort();
+  }, [questions, path.level]);
+
+  // Performance Optimization: Memoized sortedSets derivation to avoid redundant O(N) calculations and re-renders.
+  const sortedSets = useMemo(() => {
+    if (!path.level || !path.exam) return [];
+    const sets = new Map<string, number>();
+    questions
+      .filter(q => q.level === path.level && q.name === path.exam)
+      .forEach(q => {
+           const prefix = q.code ? (q.code.split('-').slice(0, -1).join('-') || q.code.split('-')[0]) : 'Uncategorized';
+           sets.set(prefix, (sets.get(prefix) || 0) + 1);
+      });
+    return Array.from(sets.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+  }, [questions, path.level, path.exam]);
+
   useEffect(() => {
     const stored = localStorage.getItem(`bookmarks_${userId}`);
     if (stored) {
@@ -302,12 +326,6 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
 
   const renderLevelView = () => {
     if (!path.level) return null;
-    const exams = Array.from(new Set(
-        questions
-        .filter(q => q.level === path.level)
-        .map(q => q.name)
-        .filter(Boolean) as string[]
-    )).sort();
 
     return (
         <div className="animate-fade-in pb-20">
@@ -351,14 +369,6 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
 
   const renderExamView = () => {
       if (!path.level || !path.exam) return null;
-      const sets = new Map<string, number>(); 
-      questions
-        .filter(q => q.level === path.level && q.name === path.exam)
-        .forEach(q => {
-             const prefix = q.code ? (q.code.split('-').slice(0, -1).join('-') || q.code.split('-')[0]) : 'Uncategorized';
-             sets.set(prefix, (sets.get(prefix) || 0) + 1);
-        });
-      const sortedSets = Array.from(sets.entries()).sort((a, b) => a[0].localeCompare(b[0]));
 
       return (
         <div className="animate-fade-in pb-20">
@@ -778,4 +788,5 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
   );
 };
 
-export default Quiz;
+// Performance Optimization: Wrapped Quiz in React.memo to prevent unnecessary re-renders when the parent application state changes.
+export default React.memo(Quiz);
