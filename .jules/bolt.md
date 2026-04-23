@@ -11,3 +11,11 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2025-05-16 - Algorithmic Efficiency in Render Paths
+
+**Learning:**
+Performing O(N) operations (like `filter` or `find`) inside a `map` loop within a render function (creating O(N*M) complexity) causes noticeable lag as the dataset grows. Pre-calculating these values once using `useMemo` into a lookup map (O(N)) is critical for keeping the UI responsive.
+
+**Action:**
+Identify nested iterations in JSX/render helpers and refactor to pre-calculated lookup objects using `useMemo`.
