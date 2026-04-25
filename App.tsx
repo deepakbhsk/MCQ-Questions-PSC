@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { UserRole, Question, SyncStatus, SyncOperation } from './types';
 import Header from './components/Header';
 import Quiz from './components/Quiz';
@@ -406,11 +406,11 @@ const App: React.FC = () => {
   }, [processSyncQueue]);
 
   const deleteQuestions = useCallback(async (questionIds: string[]) => {
-    const updatedQuestions = getStoredQuestions().filter(q => !questionIds.includes(q.id));
+    const idsToDeleteSet = new Set(questionIds);
+    const updatedQuestions = getStoredQuestions().filter(q => !idsToDeleteSet.has(q.id));
     setQuestions(updatedQuestions);
     setStoredQuestions(updatedQuestions);
 
-    const idsToDeleteSet = new Set(questionIds);
     let currentQueue = getSyncQueue();
 
     const filteredQueue = currentQueue.filter(op => {
@@ -510,7 +510,7 @@ const App: React.FC = () => {
     );
   }
 
-  const isAdmin = session?.user?.email === ADMIN_EMAIL;
+  const isAdmin = useMemo(() => session?.user?.email === ADMIN_EMAIL, [session]);
 
   return (
     <div className="min-h-screen font-sans text-stone-800 dark:text-stone-100 antialiased selection:bg-indigo-100 selection:text-indigo-900 dark:selection:bg-indigo-900/50 dark:selection:text-indigo-100">
