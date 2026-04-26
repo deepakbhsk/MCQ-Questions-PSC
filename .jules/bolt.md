@@ -11,3 +11,7 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2026-04-26 - Algorithmic and Memoization Overhaul in Quiz.tsx
+**Learning:** Rendering complex views like the Exam Level selection was performing O(N * E) work (where N is total questions and E is number of exams) inside the render loop. High-frequency state updates from the quiz timer were triggering these expensive computations even when unrelated to the view. Stabilizing handlers with `useCallback` and memoizing derived data with `useMemo` and `React.memo` is critical when high-frequency timers are present in the same context.
+**Action:** Always pre-calculate counts and filter lists in `useMemo` for components that are parent to high-frequency update sources (like Timers). Ensure all handlers passed to memoized children are wrapped in `useCallback`.
