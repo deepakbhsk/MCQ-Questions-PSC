@@ -11,3 +11,7 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2026-04-27 - Component Memoization and Data Pre-calculation
+**Learning:** High-frequency re-renders in the root component (App.tsx) can be mitigated by stabilizing function references via useCallback and memoizing child components with React.memo. Additionally, refactoring O(N) data filtering logic from the render path into pre-calculated memoized mappings significantly improves UI responsiveness as the dataset grows.
+**Action:** Use a "Memoization Triad": React.memo for children, useCallback for function props, and useMemo for derived data. Always audit template references after refactoring state or memoized variables to prevent ReferenceErrors.
