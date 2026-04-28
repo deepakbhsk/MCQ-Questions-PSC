@@ -247,4 +247,4 @@ const StudyGenerator: React.FC<StudyGeneratorProps> = ({ onGenerate, onCancel })
   );
 };
 
-export default StudyGenerator;
+export default React.memo(StudyGenerator);
