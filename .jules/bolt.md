@@ -11,3 +11,7 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2025-05-15 - [Efficient Data Transformation & Hook Stability]
+**Learning:** Found O(N*M) complexity in navigation rendering (filtering exams per level inside a map) which becomes a bottleneck as the question database grows. Additionally, the heavy `QuestionCard` (rendering LaTeX/KaTeX) was re-rendering unnecessarily because parent quiz handlers weren't stabilized with `useCallback`.
+**Action:** Move expensive data grouping/sorting to `useMemo` using O(N) single-pass strategies (e.g., Sets/Maps for grouping). Apply `useCallback` to all interaction handlers to ensure `React.memo` on child components remains effective.
