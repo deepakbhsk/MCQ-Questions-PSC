@@ -11,3 +11,11 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2025-05-16 - Derived State Frequency Maps
+
+**Learning:**
+Nested $O(N)$ operations within a render-loop (e.g., calling `.filter().length` inside a `.map()`) lead to $O(N \times M)$ complexity, where $M$ is the number of categories. This causes visible stuttering as the dataset grows. Pre-calculating a frequency map (lookup table) in a single $O(N)$ pass within `useMemo` reduces render-time complexity to $O(1)$ lookups per item.
+
+**Action:**
+- Replace categories-based filtering in templates with pre-calculated frequency maps derived from the main dataset in a single pass.
