@@ -11,3 +11,7 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2026-05-01 - Consolidating O(N) Derivations
+**Learning:** In components that branch into many different sub-views (like `Quiz.tsx`), calculating metadata (counts, sorted lists) for all branches via separate `useMemo` hooks or inline filtering can lead to redundant O(N) passes. Consolidating these into a single O(N) metadata object (`examsByLevel`) provides O(1) access for all render branches and reduces overall computation time.
+**Action:** When a component derives multiple related pieces of metadata from a large array, consolidate them into a single-pass derivation.
