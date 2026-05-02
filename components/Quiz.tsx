@@ -95,24 +95,33 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
     }
   }, [view, customQuiz]);
 
-  const paperCountsByLevel = useMemo(() => {
-    const counts: Partial<Record<QuestionLevel, Set<string>>> = {};
+  // Performance Optimization: Single O(N) pass to pre-calculate all level and exam data.
+  // This avoids expensive O(N*M) filtering inside render loops.
+  const examsByLevel = useMemo(() => {
+    const levelData: Record<string, { sortedExams: string[], questionCounts: Record<string, number>, paperCount: number }> = {};
+    const examSets: Record<string, Set<string>> = {};
+
     Object.values(QuestionLevel).forEach(l => {
-        if (l !== QuestionLevel.TOPIC) counts[l] = new Set();
+        levelData[l] = { sortedExams: [], questionCounts: {}, paperCount: 0 };
+        examSets[l] = new Set();
     });
 
     questions.forEach(q => {
-        if (q.level !== QuestionLevel.TOPIC && q.name && counts[q.level]) {
-            counts[q.level]!.add(q.name);
+        const level = q.level;
+        const examName = q.name;
+        // Defensive check: ensure the level exists in our mapping
+        if (examName && examSets[level]) {
+            examSets[level].add(examName);
+            levelData[level].questionCounts[examName] = (levelData[level].questionCounts[examName] || 0) + 1;
         }
     });
-    
-    const result: Partial<Record<QuestionLevel, number>> = {};
-    Object.entries(counts).forEach(([level, set]) => {
-        result[level as QuestionLevel] = set.size;
+
+    Object.values(QuestionLevel).forEach(l => {
+        levelData[l].sortedExams = Array.from(examSets[l]).sort();
+        levelData[l].paperCount = examSets[l].size;
     });
-    
-    return result;
+
+    return levelData;
   }, [questions]);
 
   const topicLibraryData = useMemo(() => {
@@ -137,17 +146,28 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
   }, [questions]);
 
 
-  const handleLevelSelect = (level: QuestionLevel) => {
+  const startQuizSession = useCallback(() => {
+    setCurrentQuestionIndex(0);
+    setUserAnswers({});
+    setScore(0);
+    setIncorrectAnswers([]);
+    setStartTime(Date.now());
+    setTimeTaken(0);
+    setView('quiz');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const handleLevelSelect = useCallback((level: QuestionLevel) => {
     setPath({ mode: 'level', level, exam: null, subtopic: null, chunkIndex: null });
     setView('level');
-  };
+  }, []);
 
-  const handleExamSelect = (exam: string) => {
+  const handleExamSelect = useCallback((exam: string) => {
     setPath(prev => ({ ...prev, exam }));
     setView('exam');
-  };
+  }, []);
 
-  const handleSetSelect = (codePrefix: string) => {
+  const handleSetSelect = useCallback((codePrefix: string) => {
       const setQs = questions.filter(q => 
           q.level === path.level && 
           q.name === path.exam && 
@@ -157,30 +177,19 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
 
       setQuizQuestions(setQs);
       startQuizSession();
-  };
+  }, [questions, path.level, path.exam, startQuizSession]);
 
-  const startQuizSession = () => {
-      setCurrentQuestionIndex(0);
-      setUserAnswers({});
-      setScore(0);
-      setIncorrectAnswers([]);
-      setStartTime(Date.now());
-      setTimeTaken(0);
-      setView('quiz');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const handleMainTopicSelect = (mainTopic: string) => {
+  const handleMainTopicSelect = useCallback((mainTopic: string) => {
       setSelectedMainTopic(mainTopic);
       setView('topic_library_sub');
-  };
+  }, []);
 
-  const handleSubTopicSelect = (subTopic: string) => {
+  const handleSubTopicSelect = useCallback((subTopic: string) => {
       setSelectedSubTopic(subTopic);
       setView('topic_library_specific');
-  };
+  }, []);
 
-  const handleSpecificTopicSelect = (specificTopic: string) => {
+  const handleSpecificTopicSelect = useCallback((specificTopic: string) => {
       if (!selectedMainTopic || !selectedSubTopic) return;
 
       const questionsForTopic = topicLibraryData[selectedMainTopic][selectedSubTopic][specificTopic];
@@ -196,69 +205,27 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
       });
 
       startQuizSession();
-  };
+  }, [selectedMainTopic, selectedSubTopic, topicLibraryData, startQuizSession]);
 
-
-  const handleCustomQuizGenerated = (data: { questions: Question[], notes: string, topic: string }) => {
+  const handleCustomQuizGenerated = useCallback((data: { questions: Question[], notes: string, topic: string }) => {
       setCustomQuiz(data);
       setView('study_prep');
-  };
+  }, []);
 
-  const startCustomQuiz = () => {
+  const startCustomQuiz = useCallback(() => {
       if (!customQuiz) return;
       setQuizQuestions(customQuiz.questions);
       setPath({ mode: 'custom', level: null, exam: customQuiz.topic, subtopic: null, chunkIndex: null });
       startQuizSession();
-  };
+  }, [customQuiz, startQuizSession]);
 
-  const handleAnswer = (optionIndex: number) => {
+  const handleAnswer = useCallback((optionIndex: number) => {
     const currentQ = quizQuestions[currentQuestionIndex];
     if (userAnswers[currentQ.id] !== undefined) return;
     setUserAnswers(prev => ({ ...prev, [currentQ.id]: optionIndex }));
-  };
+  }, [quizQuestions, currentQuestionIndex, userAnswers]);
 
-  const handleNext = () => {
-    if (currentQuestionIndex < quizQuestions.length - 1) {
-      setCurrentQuestionIndex(prev => prev + 1);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    } else {
-        handleSubmit();
-    }
-  };
-
-  const handlePrevious = () => {
-    if (currentQuestionIndex > 0) {
-      setCurrentQuestionIndex(prev => prev - 1);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-  };
-  
-  const handleSaveNext = () => {
-      handleNext();
-  };
-
-  const handleClearResponse = () => {
-      const currentQ = quizQuestions[currentQuestionIndex];
-      const newAnswers = { ...userAnswers };
-      delete newAnswers[currentQ.id];
-      setUserAnswers(newAnswers);
-  };
-  
-  const handleMarkForReview = () => {
-  };
-
-  const toggleBookmark = () => {
-    const currentQ = quizQuestions[currentQuestionIndex];
-    const newBookmarks = new Set(bookmarkedQuestionIds);
-    if (newBookmarks.has(currentQ.id)) {
-      newBookmarks.delete(currentQ.id);
-    } else {
-      newBookmarks.add(currentQ.id);
-    }
-    setBookmarkedQuestionIds(newBookmarks);
-  };
-
-  const handleSubmit = () => {
+  const handleSubmit = useCallback(() => {
     let calculatedScore = 0;
     const incorrect: IncorrectAnswer[] = [];
 
@@ -282,9 +249,54 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
     setIncorrectAnswers(incorrect);
     setView('score');
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  }, [startTime, quizQuestions, userAnswers]);
 
-  const handleRestart = () => {
+  const handleNext = useCallback(() => {
+    if (currentQuestionIndex < quizQuestions.length - 1) {
+      setCurrentQuestionIndex(prev => prev + 1);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } else {
+        handleSubmit();
+    }
+  }, [quizQuestions.length, currentQuestionIndex, handleSubmit]);
+
+  const handlePrevious = useCallback(() => {
+    if (currentQuestionIndex > 0) {
+      setCurrentQuestionIndex(prev => prev - 1);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, [currentQuestionIndex]);
+
+  const handleSaveNext = useCallback(() => {
+      handleNext();
+  }, [handleNext]);
+
+  const handleClearResponse = useCallback(() => {
+      const currentQ = quizQuestions[currentQuestionIndex];
+      setUserAnswers(prev => {
+          const newAnswers = { ...prev };
+          delete newAnswers[currentQ.id];
+          return newAnswers;
+      });
+  }, [quizQuestions, currentQuestionIndex]);
+
+  const handleMarkForReview = useCallback(() => {
+  }, []);
+
+  const toggleBookmark = useCallback(() => {
+    const currentQ = quizQuestions[currentQuestionIndex];
+    setBookmarkedQuestionIds(prev => {
+        const newBookmarks = new Set(prev);
+        if (newBookmarks.has(currentQ.id)) {
+            newBookmarks.delete(currentQ.id);
+        } else {
+            newBookmarks.add(currentQ.id);
+        }
+        return newBookmarks;
+    });
+  }, [quizQuestions, currentQuestionIndex]);
+
+  const handleRestart = useCallback(() => {
     setUserAnswers({});
     setScore(0);
     setIncorrectAnswers([]);
@@ -292,22 +304,17 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
     setStartTime(Date.now());
     setTimeTaken(0);
     setView('quiz');
-  };
+  }, []);
 
-  const handleExit = () => {
+  const handleExit = useCallback(() => {
       setView('home');
       setPath({ mode: null, level: null, exam: null, subtopic: null, chunkIndex: null });
       setCustomQuiz(null);
-  };
+  }, []);
 
   const renderLevelView = () => {
     if (!path.level) return null;
-    const exams = Array.from(new Set(
-        questions
-        .filter(q => q.level === path.level)
-        .map(q => q.name)
-        .filter(Boolean) as string[]
-    )).sort();
+    const { sortedExams, questionCounts } = examsByLevel[path.level] || { sortedExams: [], questionCounts: {} };
 
     return (
         <div className="animate-fade-in pb-20">
@@ -316,7 +323,7 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
                 <h2 className="text-xl font-bold text-stone-900 dark:text-white">{path.level} Exams</h2>
             </div>
             
-            {exams.length === 0 ? (
+            {sortedExams.length === 0 ? (
                 <div className="text-center py-20 bg-white dark:bg-stone-900 rounded-xl border border-stone-200 dark:border-stone-800">
                     <div className="w-16 h-16 bg-stone-50 dark:bg-stone-800 rounded-full flex items-center justify-center mx-auto mb-4 text-stone-300">
                         <Icon name="documentText" className="w-8 h-8" />
@@ -325,7 +332,7 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
                 </div>
             ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {exams.map(exam => (
+                    {sortedExams.map(exam => (
                         <button
                             key={exam}
                             onClick={() => handleExamSelect(exam)}
@@ -339,7 +346,7 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
                             </div>
                             <h3 className="text-lg font-bold text-stone-900 dark:text-white mb-1 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">{exam}</h3>
                             <p className="text-sm text-stone-500 dark:text-stone-400">
-                                {questions.filter(q => q.level === path.level && q.name === exam).length} Questions
+                                {questionCounts[exam] || 0} Questions
                             </p>
                         </button>
                     ))}
@@ -349,16 +356,21 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
     );
   };
 
+  const sortedSets = useMemo(() => {
+    if (!path.level || !path.exam || view !== 'exam') return [];
+
+    const sets = new Map<string, number>();
+    questions
+      .filter(q => q.level === path.level && q.name === path.exam)
+      .forEach(q => {
+           const prefix = q.code ? (q.code.split('-').slice(0, -1).join('-') || q.code.split('-')[0]) : 'Uncategorized';
+           sets.set(prefix, (sets.get(prefix) || 0) + 1);
+      });
+    return Array.from(sets.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+  }, [questions, path.level, path.exam, view]);
+
   const renderExamView = () => {
       if (!path.level || !path.exam) return null;
-      const sets = new Map<string, number>(); 
-      questions
-        .filter(q => q.level === path.level && q.name === path.exam)
-        .forEach(q => {
-             const prefix = q.code ? (q.code.split('-').slice(0, -1).join('-') || q.code.split('-')[0]) : 'Uncategorized';
-             sets.set(prefix, (sets.get(prefix) || 0) + 1);
-        });
-      const sortedSets = Array.from(sets.entries()).sort((a, b) => a[0].localeCompare(b[0]));
 
       return (
         <div className="animate-fade-in pb-20">
@@ -753,7 +765,6 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
                         .filter(l => l !== QuestionLevel.TOPIC)
                         .map((level) => {
                             const visual = levelVisuals[level] || levelVisuals[QuestionLevel.OTHERS];
-                            const count = paperCountsByLevel[level] || 0;
                             return (
                                 <button
                                     key={level}
@@ -765,7 +776,7 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
                                     </div>
                                     <h3 className="font-bold text-stone-900 dark:text-white text-base mb-1">{level}</h3>
                                     <p className="text-xs font-medium text-stone-400 dark:text-stone-500 uppercase tracking-wide">
-                                        {count} Papers
+                                        {examsByLevel[level]?.paperCount || 0} Papers
                                     </p>
                                 </button>
                             );
@@ -778,4 +789,4 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
   );
 };
 
-export default Quiz;
+export default React.memo(Quiz);

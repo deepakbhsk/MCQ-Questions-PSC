@@ -11,3 +11,7 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2025-05-15 - Purity in State Updaters
+**Learning:** React state updater functions (e.g., `setCount(prev => ... )`) must be pure. Including side effects like `window.scrollTo` or calling other state setters inside an updater causes unpredictable behavior, especially in Concurrent Mode or Strict Mode, as React may call updaters multiple times.
+**Action:** Always move side effects and secondary state updates into the main body of the event handler or an effect, ensuring the updater function only returns the next state.
