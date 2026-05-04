@@ -11,3 +11,13 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2026-05-04 - Consolidating O(N) Data Aggregation in Quiz Views
+
+**Learning:**
+1. **Redundant O(N) Passes**: In views with complex hierarchies (like levels -> exams -> sets), performing O(N) filters or O(N x M) mapping inside render functions leads to significant frame drops as the 'questions' array grows. Consolidating these into a single O(N) useMemo hook that pre-calculates all necessary metadata (counts, sorted lists) drastically improves interaction responsiveness.
+2. **Stable Handler Chain**: Memoizing a top-level component like Quiz is only effective if all event handlers passed to deep children (QuestionCard, ScoreScreen) are also stabilized with useCallback. Using functional state updates (setState(prev => ...)) within these handlers further reduces dependency array churn.
+
+**Action:**
+- Audit render functions for .filter(), .map(), or .sort() calls on large data arrays and move them to a consolidated useMemo aggregation hook.
+- Ensure the "Memoization Triad" is complete: React.memo for the component, useMemo for derived data, and useCallback for all stable event handlers.
