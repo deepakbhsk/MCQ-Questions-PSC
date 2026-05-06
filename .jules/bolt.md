@@ -11,3 +11,9 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2025-05-20 - Memoizing Expensive Derivations to Avoid O(N*M) Renders
+
+**Learning:** Performing array operations like `.filter()` or `.map()` inside a loop in the render body creates an O(N*M) performance bottleneck that scales poorly with data size. In this app, calculating question counts for each exam by filtering the entire questions array inside the exam list map was causing noticeable lag when switching views.
+
+**Action:** Consolidate multiple O(N) filtering operations into a single O(N) pass using `useMemo` and a `Map` or object-based accumulator. This allows for O(1) lookups during the actual rendering loop, reducing total complexity to O(N + M).
