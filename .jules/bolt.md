@@ -11,3 +11,12 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2025-05-16 - Optimizing Hierarchical Data Structures
+
+**Learning:**
+Redundant array filtering inside render loops or nested in `useMemo` blocks creates $O(N \times M)$ bottlenecks, especially as the dataset (questions) grows. Pre-calculating a unified mapping (e.g., `examsByLevel`) in a single $O(N)$ pass and memoizing it prevents expensive repeated scans and keeps UI interactions (like level navigation) snappy.
+
+**Action:**
+- Always prefer a single O(N) pass to build complex lookup objects over multiple `.filter()` or `.map()` calls on the same large array.
+- Consolidate multiple related `useMemo` hooks that scan the same array into a single hook returning a structured object.
