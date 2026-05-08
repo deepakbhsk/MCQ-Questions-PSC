@@ -95,24 +95,45 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
     }
   }, [view, customQuiz]);
 
-  const paperCountsByLevel = useMemo(() => {
-    const counts: Partial<Record<QuestionLevel, Set<string>>> = {};
+  const examsByLevel = useMemo(() => {
+    const data: Record<string, {
+      sortedExams: string[];
+      questionCounts: Record<string, number>;
+      paperCount: number;
+    }> = {};
+
+    // Initialize data structures for each level except TOPIC
     Object.values(QuestionLevel).forEach(l => {
-        if (l !== QuestionLevel.TOPIC) counts[l] = new Set();
+      if (l !== QuestionLevel.TOPIC) {
+        data[l] = { sortedExams: [], questionCounts: {}, paperCount: 0 };
+      }
     });
 
+    const examSets: Record<string, Set<string>> = {};
+    Object.values(QuestionLevel).forEach(l => {
+        if (l !== QuestionLevel.TOPIC) examSets[l] = new Set();
+    });
+
+    // Single pass O(N) over questions to populate mappings
     questions.forEach(q => {
-        if (q.level !== QuestionLevel.TOPIC && q.name && counts[q.level]) {
-            counts[q.level]!.add(q.name);
+      if (q.level !== QuestionLevel.TOPIC && q.name) {
+        const level = q.level;
+        const exam = q.name;
+
+        if (data[level]) {
+          examSets[level].add(exam);
+          data[level].questionCounts[exam] = (data[level].questionCounts[exam] || 0) + 1;
         }
+      }
     });
-    
-    const result: Partial<Record<QuestionLevel, number>> = {};
-    Object.entries(counts).forEach(([level, set]) => {
-        result[level as QuestionLevel] = set.size;
+
+    // Finalize counts and sorting for each level
+    Object.keys(data).forEach(level => {
+      data[level].sortedExams = Array.from(examSets[level]).sort();
+      data[level].paperCount = examSets[level].size;
     });
-    
-    return result;
+
+    return data;
   }, [questions]);
 
   const topicLibraryData = useMemo(() => {
@@ -302,12 +323,10 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
 
   const renderLevelView = () => {
     if (!path.level) return null;
-    const exams = Array.from(new Set(
-        questions
-        .filter(q => q.level === path.level)
-        .map(q => q.name)
-        .filter(Boolean) as string[]
-    )).sort();
+    const levelData = examsByLevel[path.level];
+    if (!levelData) return null;
+
+    const { sortedExams, questionCounts } = levelData;
 
     return (
         <div className="animate-fade-in pb-20">
@@ -316,7 +335,7 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
                 <h2 className="text-xl font-bold text-stone-900 dark:text-white">{path.level} Exams</h2>
             </div>
             
-            {exams.length === 0 ? (
+            {sortedExams.length === 0 ? (
                 <div className="text-center py-20 bg-white dark:bg-stone-900 rounded-xl border border-stone-200 dark:border-stone-800">
                     <div className="w-16 h-16 bg-stone-50 dark:bg-stone-800 rounded-full flex items-center justify-center mx-auto mb-4 text-stone-300">
                         <Icon name="documentText" className="w-8 h-8" />
@@ -325,7 +344,7 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
                 </div>
             ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {exams.map(exam => (
+                    {sortedExams.map(exam => (
                         <button
                             key={exam}
                             onClick={() => handleExamSelect(exam)}
@@ -339,7 +358,7 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
                             </div>
                             <h3 className="text-lg font-bold text-stone-900 dark:text-white mb-1 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">{exam}</h3>
                             <p className="text-sm text-stone-500 dark:text-stone-400">
-                                {questions.filter(q => q.level === path.level && q.name === exam).length} Questions
+                                {questionCounts[exam]} Questions
                             </p>
                         </button>
                     ))}
@@ -753,7 +772,7 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
                         .filter(l => l !== QuestionLevel.TOPIC)
                         .map((level) => {
                             const visual = levelVisuals[level] || levelVisuals[QuestionLevel.OTHERS];
-                            const count = paperCountsByLevel[level] || 0;
+                            const count = examsByLevel[level]?.paperCount || 0;
                             return (
                                 <button
                                     key={level}
