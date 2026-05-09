@@ -43,6 +43,43 @@ const updateSyncQueue = (queue: SyncOperation[]) => {
 };
 // #endregion
 
+interface ErrorBannerProps {
+  error: string | null;
+  isWritePermissionError: boolean;
+  isReplicaIdentityError: boolean;
+  onRetry: () => void;
+}
+
+// Hoisted component to prevent unmount/remount on every App render cycle
+const ErrorBanner: React.FC<ErrorBannerProps> = React.memo(({
+  error,
+  isWritePermissionError,
+  isReplicaIdentityError,
+  onRetry
+}) => {
+  if (!error || isWritePermissionError || isReplicaIdentityError) return null;
+
+  return (
+    <div className="mb-6 p-4 bg-rose-50 dark:bg-rose-900/10 border border-rose-100 dark:border-rose-800/30 rounded-xl flex items-center justify-between animate-fade-in">
+      <div className="flex items-center gap-3">
+        <div className="p-2 bg-rose-100 dark:bg-rose-800/30 rounded-full text-rose-600 dark:text-rose-400">
+          <Icon name="lightning" className="w-4 h-4" />
+        </div>
+        <div>
+          <p className="text-sm font-bold text-rose-800 dark:text-rose-300">Connection Issue</p>
+          <p className="text-xs text-rose-600 dark:text-rose-400">Showing cached data. Updates may be delayed.</p>
+        </div>
+      </div>
+      <button
+        onClick={onRetry}
+        className="px-3 py-1.5 bg-white dark:bg-stone-800 text-rose-600 dark:text-rose-400 text-xs font-bold rounded-lg border border-rose-100 dark:border-rose-800 hover:bg-rose-50 dark:hover:bg-rose-900/30 transition-colors"
+      >
+        Retry
+      </button>
+    </div>
+  );
+});
+
 const formatSupabaseError = (error: any): string => {
   if (!error) return "An unknown error occurred.";
   
@@ -406,11 +443,11 @@ const App: React.FC = () => {
   }, [processSyncQueue]);
 
   const deleteQuestions = useCallback(async (questionIds: string[]) => {
-    const updatedQuestions = getStoredQuestions().filter(q => !questionIds.includes(q.id));
+    const idsToDeleteSet = new Set(questionIds);
+    const updatedQuestions = getStoredQuestions().filter(q => !idsToDeleteSet.has(q.id));
     setQuestions(updatedQuestions);
     setStoredQuestions(updatedQuestions);
 
-    const idsToDeleteSet = new Set(questionIds);
     let currentQueue = getSyncQueue();
 
     const filteredQueue = currentQueue.filter(op => {
@@ -437,6 +474,8 @@ const App: React.FC = () => {
     }
   };
 
+
+  const isAdmin = React.useMemo(() => session?.user?.email === ADMIN_EMAIL, [session]);
 
   const renderContent = () => {
     if (isLoading) {
@@ -469,31 +508,24 @@ const App: React.FC = () => {
       );
     }
     
-    const ErrorBanner = () => error && !isWritePermissionError && !isReplicaIdentityError ? (
-         <div className="mb-6 p-4 bg-rose-50 dark:bg-rose-900/10 border border-rose-100 dark:border-rose-800/30 rounded-xl flex items-center justify-between animate-fade-in">
-            <div className="flex items-center gap-3">
-                <div className="p-2 bg-rose-100 dark:bg-rose-800/30 rounded-full text-rose-600 dark:text-rose-400">
-                     <Icon name="lightning" className="w-4 h-4" />
-                </div>
-                <div>
-                    <p className="text-sm font-bold text-rose-800 dark:text-rose-300">Connection Issue</p>
-                    <p className="text-xs text-rose-600 dark:text-rose-400">Showing cached data. Updates may be delayed.</p>
-                </div>
-            </div>
-            <button onClick={() => fetchQuestions(false)} className="px-3 py-1.5 bg-white dark:bg-stone-800 text-rose-600 dark:text-rose-400 text-xs font-bold rounded-lg border border-rose-100 dark:border-rose-800 hover:bg-rose-50 dark:hover:bg-rose-900/30 transition-colors">
-                Retry
-            </button>
-        </div>
-    ) : null;
-    
     return role === UserRole.USER ? (
       <>
-        <ErrorBanner />
+        <ErrorBanner
+          error={error}
+          isWritePermissionError={isWritePermissionError}
+          isReplicaIdentityError={isReplicaIdentityError}
+          onRetry={() => fetchQuestions(false)}
+        />
         <Quiz key={navKey} questions={questions} userId={session.user.id} />
       </>
     ) : (
       <>
-        <ErrorBanner />
+        <ErrorBanner
+          error={error}
+          isWritePermissionError={isWritePermissionError}
+          isReplicaIdentityError={isReplicaIdentityError}
+          onRetry={() => fetchQuestions(false)}
+        />
         <AdminDashboard
             key={navKey}
             questions={questions}
@@ -509,8 +541,6 @@ const App: React.FC = () => {
       </>
     );
   }
-
-  const isAdmin = session?.user?.email === ADMIN_EMAIL;
 
   return (
     <div className="min-h-screen font-sans text-stone-800 dark:text-stone-100 antialiased selection:bg-indigo-100 selection:text-indigo-900 dark:selection:bg-indigo-900/50 dark:selection:text-indigo-100">

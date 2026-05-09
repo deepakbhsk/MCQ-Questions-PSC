@@ -10,7 +10,7 @@ interface StudyGeneratorProps {
   onCancel: () => void;
 }
 
-const StudyGenerator: React.FC<StudyGeneratorProps> = ({ onGenerate, onCancel }) => {
+const StudyGenerator: React.FC<StudyGeneratorProps> = React.memo(({ onGenerate, onCancel }) => {
   const [topic, setTopic] = useState('');
   
   // Input Mode
@@ -245,6 +245,6 @@ const StudyGenerator: React.FC<StudyGeneratorProps> = ({ onGenerate, onCancel })
       </div>
     </div>
   );
-};
+});
 
 export default StudyGenerator;
