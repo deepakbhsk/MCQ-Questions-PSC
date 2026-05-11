@@ -11,3 +11,15 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2025-05-16 - Algorithmic and Structural Optimization
+
+**Learning:**
+1. **O(N) Single-Pass Derivation**: Redundant `filter` and `map` operations inside render loops (e.g., `questions.filter(...).map(...)`) create O(N*M) bottlenecks. Pre-calculating a structured mapping (like `examsByLevel`) in a single $O(N)$ pass via `useMemo` provides $O(1)$ lookups during render, significantly improving UI responsiveness.
+2. **Subtree Preservation via Hoisting**: Defining a component (like `ErrorBanner`) inside another component's render function (or as a local helper within the render body) causes React to see a "new" component type on every render. This triggers a full unmount and remount of that entire subtree. Hoisting the component outside the parent ensures it maintains its identity across renders.
+3. **Functional State vs. Synchronous Reads**: Accessing `localStorage` synchronously within state handlers (e.g., `[...getStoredQuestions(), newQ]`) is expensive. Using functional state updates (`setQuestions(prev => ...)`) keeps the "source of truth" in memory and avoids blocking the main thread with redundant I/O.
+
+**Action:**
+- Replace nested or repeated array operations with single-pass `useMemo` derivations.
+- Always hoist local component helpers outside the parent component.
+- Prioritize functional state updates over procedural logic that reads from storage.
