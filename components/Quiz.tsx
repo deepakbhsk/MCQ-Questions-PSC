@@ -95,24 +95,38 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
     }
   }, [view, customQuiz]);
 
-  const paperCountsByLevel = useMemo(() => {
-    const counts: Partial<Record<QuestionLevel, Set<string>>> = {};
-    Object.values(QuestionLevel).forEach(l => {
-        if (l !== QuestionLevel.TOPIC) counts[l] = new Set();
-    });
+  // Optimization: Single O(N) pass to pre-calculate exam lists and counts per level
+  const examsByLevel = useMemo(() => {
+    const mapping: Record<string, {
+      sortedExams: string[],
+      questionCounts: Record<string, number>,
+      paperCount: number
+    }> = {};
+
+    const examSets: Record<string, Set<string>> = {};
+    const questionCountsByExam: Record<string, Record<string, number>> = {};
 
     questions.forEach(q => {
-        if (q.level !== QuestionLevel.TOPIC && q.name && counts[q.level]) {
-            counts[q.level]!.add(q.name);
-        }
+      const level = q.level;
+      const exam = q.name;
+      if (!level || level === QuestionLevel.TOPIC || !exam) return;
+
+      if (!examSets[level]) examSets[level] = new Set();
+      if (!questionCountsByExam[level]) questionCountsByExam[level] = {};
+
+      examSets[level].add(exam);
+      questionCountsByExam[level][exam] = (questionCountsByExam[level][exam] || 0) + 1;
     });
-    
-    const result: Partial<Record<QuestionLevel, number>> = {};
-    Object.entries(counts).forEach(([level, set]) => {
-        result[level as QuestionLevel] = set.size;
+
+    Object.keys(examSets).forEach(level => {
+      mapping[level] = {
+        sortedExams: Array.from(examSets[level]).sort(),
+        questionCounts: questionCountsByExam[level],
+        paperCount: examSets[level].size
+      };
     });
-    
-    return result;
+
+    return mapping;
   }, [questions]);
 
   const topicLibraryData = useMemo(() => {
@@ -300,14 +314,24 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
       setCustomQuiz(null);
   };
 
+  // Optimization: Memoize grouping and sorting of question sets for the active exam
+  const sortedSets = useMemo(() => {
+    if (view !== 'exam' || !path.level || !path.exam) return [];
+
+    const sets = new Map<string, number>();
+    questions
+        .filter(q => q.level === path.level && q.name === path.exam)
+        .forEach(q => {
+            const prefix = q.code ? (q.code.split('-').slice(0, -1).join('-') || q.code.split('-')[0]) : 'Uncategorized';
+            sets.set(prefix, (sets.get(prefix) || 0) + 1);
+        });
+    return Array.from(sets.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+  }, [questions, path.level, path.exam, view]);
+
   const renderLevelView = () => {
     if (!path.level) return null;
-    const exams = Array.from(new Set(
-        questions
-        .filter(q => q.level === path.level)
-        .map(q => q.name)
-        .filter(Boolean) as string[]
-    )).sort();
+    const levelData = examsByLevel[path.level];
+    const exams = levelData?.sortedExams || [];
 
     return (
         <div className="animate-fade-in pb-20">
@@ -339,7 +363,7 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
                             </div>
                             <h3 className="text-lg font-bold text-stone-900 dark:text-white mb-1 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">{exam}</h3>
                             <p className="text-sm text-stone-500 dark:text-stone-400">
-                                {questions.filter(q => q.level === path.level && q.name === exam).length} Questions
+                                {levelData?.questionCounts[exam] || 0} Questions
                             </p>
                         </button>
                     ))}
@@ -351,14 +375,6 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
 
   const renderExamView = () => {
       if (!path.level || !path.exam) return null;
-      const sets = new Map<string, number>(); 
-      questions
-        .filter(q => q.level === path.level && q.name === path.exam)
-        .forEach(q => {
-             const prefix = q.code ? (q.code.split('-').slice(0, -1).join('-') || q.code.split('-')[0]) : 'Uncategorized';
-             sets.set(prefix, (sets.get(prefix) || 0) + 1);
-        });
-      const sortedSets = Array.from(sets.entries()).sort((a, b) => a[0].localeCompare(b[0]));
 
       return (
         <div className="animate-fade-in pb-20">
@@ -753,7 +769,7 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
                         .filter(l => l !== QuestionLevel.TOPIC)
                         .map((level) => {
                             const visual = levelVisuals[level] || levelVisuals[QuestionLevel.OTHERS];
-                            const count = paperCountsByLevel[level] || 0;
+                            const count = examsByLevel[level]?.paperCount || 0;
                             return (
                                 <button
                                     key={level}
@@ -778,4 +794,4 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
   );
 };
 
-export default Quiz;
+export default React.memo(Quiz);
