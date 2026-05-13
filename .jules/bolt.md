@@ -11,3 +11,13 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2025-05-16 - Algorithmic Efficiency and Component Hoisting
+
+**Learning:**
+1. **Single-Pass O(N) Pre-calculation**: In components that aggregate data from large arrays (like `Quiz.tsx` processing thousands of MCQs), performing multiple `filter`, `map`, and `sort` operations inline within the render method or separate helper functions is highly inefficient. Consolidating these into a single $O(N)$ pass within a `useMemo` hook to build a lookup mapping (`examsByLevel`) drastically reduces the computational overhead on every render.
+2. **Component Hoisting**: Defining a component (like `ErrorBanner`) inside another component's render body or as a nested function within the same file causes React to treat it as a new component type on every render. This leads to the entire subtree being unmounted and remounted, losing state and causing significant performance jank. Hoisting it to the top level or outside the parent component prevents this.
+
+**Action:**
+- Audit render paths for multiple array iterations and consolidate into single-pass `useMemo` hooks.
+- Ensure all component definitions are at the top level or hoisted outside of other components' render cycles.
