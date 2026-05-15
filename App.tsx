@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { UserRole, Question, SyncStatus, SyncOperation } from './types';
 import Header from './components/Header';
 import Quiz from './components/Quiz';
@@ -469,7 +469,8 @@ const App: React.FC = () => {
       );
     }
     
-    const ErrorBanner = () => error && !isWritePermissionError && !isReplicaIdentityError ? (
+    const showErrorBanner = error && !isWritePermissionError && !isReplicaIdentityError;
+    const errorBannerElement = showErrorBanner ? (
          <div className="mb-6 p-4 bg-rose-50 dark:bg-rose-900/10 border border-rose-100 dark:border-rose-800/30 rounded-xl flex items-center justify-between animate-fade-in">
             <div className="flex items-center gap-3">
                 <div className="p-2 bg-rose-100 dark:bg-rose-800/30 rounded-full text-rose-600 dark:text-rose-400">
@@ -488,12 +489,12 @@ const App: React.FC = () => {
     
     return role === UserRole.USER ? (
       <>
-        <ErrorBanner />
+        {errorBannerElement}
         <Quiz key={navKey} questions={questions} userId={session.user.id} />
       </>
     ) : (
       <>
-        <ErrorBanner />
+        {errorBannerElement}
         <AdminDashboard
             key={navKey}
             questions={questions}
@@ -510,7 +511,7 @@ const App: React.FC = () => {
     );
   }
 
-  const isAdmin = session?.user?.email === ADMIN_EMAIL;
+  const isAdmin = useMemo(() => session?.user?.email === ADMIN_EMAIL, [session]);
 
   return (
     <div className="min-h-screen font-sans text-stone-800 dark:text-stone-100 antialiased selection:bg-indigo-100 selection:text-indigo-900 dark:selection:bg-indigo-900/50 dark:selection:text-indigo-100">
