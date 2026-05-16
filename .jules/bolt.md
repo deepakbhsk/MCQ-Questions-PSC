@@ -11,3 +11,12 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2026-05-16 - Data Consolidations and One-Pass Iterations
+
+**Learning:**
+Algorithmic bottlenecks often hide in UI render helpers. In this codebase, `renderLevelView` and `renderExamView` were performing O(N) filtering and sorting on every render cycle. By consolidating these into a single-pass O(N) `useMemo` hook, we convert render-time costs into a one-time pre-calculation, making view transitions O(1).
+
+**Action:**
+- Audit render-helper functions for O(N) operations like `.filter()`, `.map()`, and `.sort()` on the main dataset.
+- Move these derivations into a consolidated `useMemo` object that pre-calculates grouped/sorted indices.
