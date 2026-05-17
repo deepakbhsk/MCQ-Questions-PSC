@@ -11,3 +11,13 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2025-05-16 - Single-Pass Data Derivation
+
+**Learning:**
+In components like `Quiz.tsx` that drive complex hierarchies (Level > Exam > Set > Topic), multiple O(N) `useMemo` hooks or inline filter/map/sort operations create significant overhead. Consolidating these into a single O(N) pass using a unified `memoizedData` object is much more efficient. This allows for O(1) lookups during the render phase and keeps UI transitions lightning fast as the dataset grows.
+
+**Action:**
+- Identify components with multiple O(N) scans of the same array.
+- Refactor into a single `useMemo` block that populates all required mappings/counts/sorted lists in one loop.
+- Use pre-calculated sorted arrays for navigation lists to avoid calling `.sort()` during render.
