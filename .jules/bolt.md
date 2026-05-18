@@ -11,3 +11,9 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2025-05-16 - Algorithmic Complexity in Component Views
+
+**Learning:** Component views that map over small arrays (like levels or exams) often hide O(N*M) bottlenecks if they perform `.filter()` on a large master array (like `questions`) inside each list item. This can lead to noticeable lag during navigation as the master array grows. Consolidating all derived views into a single-pass O(N) `useMemo` hook makes navigation nearly instant regardless of dataset size.
+
+**Action:** Audit render-time array operations (filter, map, sort) inside UI templates. If they reference a large parent dataset, move them to a consolidated single-pass memoization hook.
