@@ -11,3 +11,11 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2025-05-16 - Consolidating O(N) Derivations
+
+**Learning:**
+In data-heavy components like `Quiz.tsx`, performing multiple `filter`, `map`, and `sort` operations in separate `useMemo` hooks or (worse) inside the render body leads to redundant array traversals. Consolidating these into a single O(N) pass using a structured object significantly reduces CPU overhead and keeps the UI responsive as the dataset grows.
+
+**Action:**
+Instead of separate hooks for different slices of the same data source, use one `useMemo` to build a comprehensive "memoizedData" object in a single loop. Pre-sort lists within this block to ensure O(1) lookups during the render phase.
