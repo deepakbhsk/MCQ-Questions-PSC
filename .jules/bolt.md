@@ -11,3 +11,11 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2026-05-22 - Data Derivation Consolidation in Quiz.tsx
+
+**Learning:**
+Consolidating multiple O(N) data derivations (filtering, mapping, and sorting) into a single-pass `useMemo` block significantly reduces the overhead during render cycles and view transitions. By pre-calculating even the nested structures (like exam sets and topic hierarchies) and sorting them during the memoization phase, event handlers can be reduced to O(1) lookups, providing a "snappy" navigation experience.
+
+**Action:**
+When a component depends on complex transformations of a large dataset (like a list of questions), audit all render-phase filters and sorts. Move them into a single consolidated `useMemo` that produces a "view-ready" data object.
