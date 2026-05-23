@@ -11,3 +11,15 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2025-05-20 - Component Definition and Algorithmic Efficiency
+
+**Learning:**
+1. **Definition Placement**: Defining components (like `ErrorBanner`) within another component's render body or helper functions is a "silent killer." It forces React to create a new component type every render, causing a complete unmount/remount of the subtree, losing state and breaking animations. Always move these definitions to the top level or separate files.
+2. **Stable Handlers**: `React.memo` is only as good as the props it receives. If handlers like `onSignOut` or `onToggleTheme` aren't wrapped in `useCallback`, the memoized component will still re-render on every parent update because the function reference changes.
+3. **Set-based Filtering**: For batch operations (like `deleteQuestions`), using `Array.includes` inside a `filter` is O(N*M). Converting the ID list to a `Set` first reduces this to O(N+M), which is essential as the question bank grows.
+
+**Action:**
+- Audit `App.tsx` and large components for inline component definitions.
+- Ensure all functions passed to `Header` or other top-level memoized components are wrapped in `useCallback`.
+- Prefer `Set` over `Array` for lookup-heavy filtering logic.
