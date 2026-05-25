@@ -11,3 +11,7 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2026-05-25 - Component Definition & Data Derivation Optimization
+**Learning:** Defining components inside other components' render functions causes them to be re-created on every render, triggering full unmounts/remounts of the entire subtree and breaking React's reconciliation. Consolidating multiple O(N) data derivations (filtering, sorting) into a single-pass useMemo hook significantly reduces computational overhead and keeps UI interactions smooth as the dataset grows.
+**Action:** Always define sub-components at the top level or in separate files. Audit components with multiple related useMemo hooks for consolidation opportunities.
