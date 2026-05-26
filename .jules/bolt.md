@@ -11,3 +11,11 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2025-05-16 - Consolidated Single-Pass Memoization
+
+**Learning:**
+Performing multiple O(N) operations (filtering, mapping, sorting) in separate hooks or render functions leads to redundant work and slower UI transitions. Consolidating these into a single O(N) pass within a unified `useMemo` hook significantly improves performance. Pre-calculating nested lookup structures (e.g., Level -> Exam -> Set) transforms expensive O(N) operations in interaction handlers into O(1) or O(M) lookups, providing a snappier user experience even as the dataset grows.
+
+**Action:**
+Identify components performing multiple disjointed operations on the same large array. Refactor them to use a single-pass memoized data structure that provides all necessary derived state at once.
