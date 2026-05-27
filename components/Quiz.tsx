@@ -16,6 +16,8 @@ interface QuizProps {
 type ViewState = 'intro' | 'home' | 'level' | 'exam' | 'set' | 'quiz' | 'score' | 'topic_list' | 'topic_set' | 'bookmark_set' | 'study_generator' | 'study_prep' | 'topic_library' | 'topic_library_sub' | 'topic_library_specific';
 type NavTab = 'dashboard' | 'subjects' | 'bookmarks';
 
+const getCodePrefix = (code: string | undefined) => code ? code.split('-').slice(0, -1).join('-') || code.split('-')[0] : 'Uncategorized';
+
 // Polished, less neon colors for the levels
 const levelVisuals: Record<QuestionLevel, { icon: React.ComponentProps<typeof Icon>['name'], color: string, bg: string, border: string }> = {
     [QuestionLevel.SEVENTH]: { icon: 'bookOpen', color: 'text-orange-700 dark:text-orange-400', bg: 'bg-orange-50 dark:bg-orange-900/10', border: 'border-orange-200 dark:border-orange-800' },
@@ -95,46 +97,85 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
     }
   }, [view, customQuiz]);
 
-  const paperCountsByLevel = useMemo(() => {
-    const counts: Partial<Record<QuestionLevel, Set<string>>> = {};
+  const memoizedData = useMemo(() => {
+    const paperCounts: Partial<Record<QuestionLevel, Set<string>>> = {};
+    const examsMap: Partial<Record<QuestionLevel, Map<string, number>>> = {};
+    const setsMap: Record<string, Map<string, Question[]>> = {}; // Key: level|examName
+    const library: Record<string, Record<string, Record<string, Question[]>>> = {};
+
     Object.values(QuestionLevel).forEach(l => {
-        if (l !== QuestionLevel.TOPIC) counts[l] = new Set();
+      if (l !== QuestionLevel.TOPIC) {
+        paperCounts[l] = new Set();
+        examsMap[l] = new Map();
+      }
     });
 
     questions.forEach(q => {
-        if (q.level !== QuestionLevel.TOPIC && q.name && counts[q.level]) {
-            counts[q.level]!.add(q.name);
-        }
-    });
-    
-    const result: Partial<Record<QuestionLevel, number>> = {};
-    Object.entries(counts).forEach(([level, set]) => {
-        result[level as QuestionLevel] = set.size;
-    });
-    
-    return result;
-  }, [questions]);
+      // 1. Papers & Exams grouping
+      if (q.level !== QuestionLevel.TOPIC && q.name) {
+        paperCounts[q.level]?.add(q.name);
 
-  const topicLibraryData = useMemo(() => {
-    const hierarchy: Record<string, Record<string, Record<string, Question[]>>> = {};
-    
-    questions.filter(q => q.level === QuestionLevel.TOPIC).forEach(q => {
+        const levelExams = examsMap[q.level];
+        if (levelExams) {
+          levelExams.set(q.name, (levelExams.get(q.name) || 0) + 1);
+        }
+
+        // Exam sets grouping - using level|examName composite key to prevent collisions
+        const compositeKey = `${q.level}|${q.name}`;
+        if (!setsMap[compositeKey]) setsMap[compositeKey] = new Map();
+        const prefix = getCodePrefix(q.code);
+        if (!setsMap[compositeKey].has(prefix)) setsMap[compositeKey].set(prefix, []);
+        setsMap[compositeKey].get(prefix)!.push(q);
+      }
+
+      // 2. Topic Library hierarchy
+      if (q.level === QuestionLevel.TOPIC) {
         const compositeSub = q.subtopic || 'Uncategorized';
         const parts = compositeSub.split(' > ');
-        
         const mainTopic = parts[0].trim() || 'Uncategorized';
         const subTopic = parts.length > 1 ? parts[1].trim() : 'General';
         const specificTopic = q.name || 'General Questions';
 
-        if (!hierarchy[mainTopic]) hierarchy[mainTopic] = {};
-        if (!hierarchy[mainTopic][subTopic]) hierarchy[mainTopic][subTopic] = {};
-        if (!hierarchy[mainTopic][subTopic][specificTopic]) hierarchy[mainTopic][subTopic][specificTopic] = [];
-        
-        hierarchy[mainTopic][subTopic][specificTopic].push(q);
+        if (!library[mainTopic]) library[mainTopic] = {};
+        if (!library[mainTopic][subTopic]) library[mainTopic][subTopic] = {};
+        if (!library[mainTopic][subTopic][specificTopic]) library[mainTopic][subTopic][specificTopic] = [];
+        library[mainTopic][subTopic][specificTopic].push(q);
+      }
     });
-    
-    return hierarchy;
+
+    // Post-processing: Sorting
+    const sortedExamsByLevel: Partial<Record<QuestionLevel, { name: string, count: number }[]>> = {};
+    Object.entries(examsMap).forEach(([level, map]) => {
+      sortedExamsByLevel[level as QuestionLevel] = Array.from(map.entries())
+        .map(([name, count]) => ({ name, count }))
+        .sort((a, b) => a.name.localeCompare(b.name));
+    });
+
+    const sortedExamSets: Record<string, { prefix: string, count: number, questions: Question[] }[]> = {};
+    Object.entries(setsMap).forEach(([compositeKey, map]) => {
+      sortedExamSets[compositeKey] = Array.from(map.entries())
+        .map(([prefix, qs]) => ({
+          prefix,
+          count: qs.length,
+          questions: qs.sort((a, b) => (a.code || '').localeCompare(b.code || '', undefined, { numeric: true }))
+        }))
+        .sort((a, b) => a.prefix.localeCompare(b.prefix));
+    });
+
+    const paperCountsByLevel: Partial<Record<QuestionLevel, number>> = {};
+    Object.entries(paperCounts).forEach(([level, set]) => {
+      paperCountsByLevel[level as QuestionLevel] = set.size;
+    });
+
+    return {
+      paperCountsByLevel,
+      topicLibraryData: library,
+      sortedExamsByLevel,
+      sortedExamSets
+    };
   }, [questions]);
+
+  const { paperCountsByLevel, topicLibraryData, sortedExamsByLevel, sortedExamSets } = memoizedData;
 
 
   const handleLevelSelect = (level: QuestionLevel) => {
@@ -148,15 +189,13 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
   };
 
   const handleSetSelect = (codePrefix: string) => {
-      const setQs = questions.filter(q => 
-          q.level === path.level && 
-          q.name === path.exam && 
-          (q.code && q.code.startsWith(codePrefix))
-      );
-      setQs.sort((a, b) => (a.code || '').localeCompare(b.code || '', undefined, { numeric: true }));
-
-      setQuizQuestions(setQs);
-      startQuizSession();
+      if (!path.exam || !path.level) return;
+      const compositeKey = `${path.level}|${path.exam}`;
+      const set = (sortedExamSets[compositeKey] || []).find(s => s.prefix === codePrefix);
+      if (set) {
+        setQuizQuestions(set.questions);
+        startQuizSession();
+      }
   };
 
   const startQuizSession = () => {
@@ -184,6 +223,8 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
       if (!selectedMainTopic || !selectedSubTopic) return;
 
       const questionsForTopic = topicLibraryData[selectedMainTopic][selectedSubTopic][specificTopic];
+      // questionsForTopic are not pre-sorted in memoizedData since they are part of a deep hierarchy,
+      // but they are much fewer than the total pool.
       const sortedQs = [...questionsForTopic].sort((a, b) => (a.code || '').localeCompare(b.code || '', undefined, { numeric: true }));
       
       setQuizQuestions(sortedQs);
@@ -302,12 +343,7 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
 
   const renderLevelView = () => {
     if (!path.level) return null;
-    const exams = Array.from(new Set(
-        questions
-        .filter(q => q.level === path.level)
-        .map(q => q.name)
-        .filter(Boolean) as string[]
-    )).sort();
+    const exams = sortedExamsByLevel[path.level] || [];
 
     return (
         <div className="animate-fade-in pb-20">
@@ -327,8 +363,8 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                     {exams.map(exam => (
                         <button
-                            key={exam}
-                            onClick={() => handleExamSelect(exam)}
+                            key={exam.name}
+                            onClick={() => handleExamSelect(exam.name)}
                             className="bg-white dark:bg-stone-900 p-6 rounded-xl shadow-sm border border-stone-200 dark:border-stone-800 hover:shadow-md hover:border-indigo-300 dark:hover:border-indigo-700 transition-all text-left group"
                         >
                             <div className="flex justify-between items-start mb-4">
@@ -337,9 +373,9 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
                                 </div>
                                 <Icon name="chevronRight" className="w-5 h-5 text-stone-300 group-hover:text-indigo-400 transition-colors" />
                             </div>
-                            <h3 className="text-lg font-bold text-stone-900 dark:text-white mb-1 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">{exam}</h3>
+                            <h3 className="text-lg font-bold text-stone-900 dark:text-white mb-1 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">{exam.name}</h3>
                             <p className="text-sm text-stone-500 dark:text-stone-400">
-                                {questions.filter(q => q.level === path.level && q.name === exam).length} Questions
+                                {exam.count} Questions
                             </p>
                         </button>
                     ))}
@@ -351,14 +387,8 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
 
   const renderExamView = () => {
       if (!path.level || !path.exam) return null;
-      const sets = new Map<string, number>(); 
-      questions
-        .filter(q => q.level === path.level && q.name === path.exam)
-        .forEach(q => {
-             const prefix = q.code ? (q.code.split('-').slice(0, -1).join('-') || q.code.split('-')[0]) : 'Uncategorized';
-             sets.set(prefix, (sets.get(prefix) || 0) + 1);
-        });
-      const sortedSets = Array.from(sets.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+      const compositeKey = `${path.level}|${path.exam}`;
+      const sets = sortedExamSets[compositeKey] || [];
 
       return (
         <div className="animate-fade-in pb-20">
@@ -369,7 +399,7 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
             <h2 className="text-2xl font-bold text-stone-900 dark:text-white mb-6 tracking-tight">{path.exam}</h2>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                {sortedSets.map(([prefix, count]) => (
+                {sets.map(({ prefix, count }) => (
                     <button
                         key={prefix}
                         onClick={() => handleSetSelect(prefix)}
