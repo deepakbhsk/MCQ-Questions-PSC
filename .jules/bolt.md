@@ -11,3 +11,12 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2026-05-27 - Composite Keys for Global Memoization
+
+**Learning:**
+When consolidating multiple data derivations into a single `useMemo` hook (global indexing), using a simple identifier like an `examName` as a key can lead to data collisions if that name exists across different categories (e.g., levels). Partitioning the map or using composite keys (e.g., `level|examName`) is essential to preserve data integrity while maintaining O(1) lookup performance.
+
+**Action:**
+- Audit all Map-based indices for potential collisions and use composite keys where necessary.
+- Ensure that both the generator and the consumer of the memoized data use the same composite key logic.
