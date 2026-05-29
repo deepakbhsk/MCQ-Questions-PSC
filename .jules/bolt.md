@@ -11,3 +11,11 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2025-05-15 - Single-Pass Data Derivation for UI Performance
+**Learning:** Consolidating multiple O(N) or O(N*M) scans of a large question array into a single-pass useMemo hook provides massive UI responsiveness gains. Pre-calculating grouped and sorted sets once per data-change cycle eliminates redundant filtering in nested map iterations (e.g., Level > Exam > Set).
+**Action:** Always look for patterns where questions.filter(...).map(...) is used in sub-views and move that logic into a consolidated useMemo object that provides O(1) lookups.
+
+## 2025-05-15 - React Component Definition Anti-pattern
+**Learning:** Defining a component (like ErrorBanner) inside a render function or another component's body is a major performance bottleneck. It causes React to treat the component as a new type on every render, forcing a full unmount and remount of the entire subtree, losing state and breaking animations.
+**Action:** Keep component definitions at the top level or in separate files, and use React.memo paired with useCallback for props to maintain stable identities.
