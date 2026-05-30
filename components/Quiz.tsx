@@ -16,6 +16,8 @@ interface QuizProps {
 type ViewState = 'intro' | 'home' | 'level' | 'exam' | 'set' | 'quiz' | 'score' | 'topic_list' | 'topic_set' | 'bookmark_set' | 'study_generator' | 'study_prep' | 'topic_library' | 'topic_library_sub' | 'topic_library_specific';
 type NavTab = 'dashboard' | 'subjects' | 'bookmarks';
 
+const getCodePrefix = (code: string | undefined) => code ? code.split('-').slice(0, -1).join('-') || code.split('-')[0] : 'Uncategorized';
+
 // Polished, less neon colors for the levels
 const levelVisuals: Record<QuestionLevel, { icon: React.ComponentProps<typeof Icon>['name'], color: string, bg: string, border: string }> = {
     [QuestionLevel.SEVENTH]: { icon: 'bookOpen', color: 'text-orange-700 dark:text-orange-400', bg: 'bg-orange-50 dark:bg-orange-900/10', border: 'border-orange-200 dark:border-orange-800' },
@@ -95,45 +97,77 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
     }
   }, [view, customQuiz]);
 
-  const paperCountsByLevel = useMemo(() => {
-    const counts: Partial<Record<QuestionLevel, Set<string>>> = {};
+  /**
+   * Consolidated memoization hook to reduce redundant O(N) operations.
+   * Performs a single pass over the questions array to derive all necessary navigation and UI data.
+   */
+  const memoizedData = useMemo(() => {
+    const examsByLevelRaw: Partial<Record<QuestionLevel, Set<string>>> = {};
+    const examSetsRaw: Record<string, Map<string, Question[]>> = {}; // key: level|examName
+    const topicLibrary: Record<string, Record<string, Record<string, Question[]>>> = {};
+
     Object.values(QuestionLevel).forEach(l => {
-        if (l !== QuestionLevel.TOPIC) counts[l] = new Set();
+      if (l !== QuestionLevel.TOPIC) {
+          examsByLevelRaw[l] = new Set();
+      }
     });
 
     questions.forEach(q => {
-        if (q.level !== QuestionLevel.TOPIC && q.name && counts[q.level]) {
-            counts[q.level]!.add(q.name);
-        }
-    });
-    
-    const result: Partial<Record<QuestionLevel, number>> = {};
-    Object.entries(counts).forEach(([level, set]) => {
-        result[level as QuestionLevel] = set.size;
-    });
-    
-    return result;
-  }, [questions]);
-
-  const topicLibraryData = useMemo(() => {
-    const hierarchy: Record<string, Record<string, Record<string, Question[]>>> = {};
-    
-    questions.filter(q => q.level === QuestionLevel.TOPIC).forEach(q => {
+      if (q.level === QuestionLevel.TOPIC) {
+        // Topic Library Logic
         const compositeSub = q.subtopic || 'Uncategorized';
         const parts = compositeSub.split(' > ');
-        
         const mainTopic = parts[0].trim() || 'Uncategorized';
         const subTopic = parts.length > 1 ? parts[1].trim() : 'General';
         const specificTopic = q.name || 'General Questions';
 
-        if (!hierarchy[mainTopic]) hierarchy[mainTopic] = {};
-        if (!hierarchy[mainTopic][subTopic]) hierarchy[mainTopic][subTopic] = {};
-        if (!hierarchy[mainTopic][subTopic][specificTopic]) hierarchy[mainTopic][subTopic][specificTopic] = [];
-        
-        hierarchy[mainTopic][subTopic][specificTopic].push(q);
+        if (!topicLibrary[mainTopic]) topicLibrary[mainTopic] = {};
+        if (!topicLibrary[mainTopic][subTopic]) topicLibrary[mainTopic][subTopic] = {};
+        if (!topicLibrary[mainTopic][subTopic][specificTopic]) topicLibrary[mainTopic][subTopic][specificTopic] = [];
+        topicLibrary[mainTopic][subTopic][specificTopic].push(q);
+      } else {
+        // Exam Papers Logic
+        if (q.name && examsByLevelRaw[q.level]) {
+          examsByLevelRaw[q.level]!.add(q.name);
+
+          const examKey = `${q.level}|${q.name}`;
+          if (!examSetsRaw[examKey]) examSetsRaw[examKey] = new Map();
+
+          const prefix = getCodePrefix(q.code);
+          if (!examSetsRaw[examKey].has(prefix)) examSetsRaw[examKey].set(prefix, []);
+          examSetsRaw[examKey].get(prefix)!.push(q);
+        }
+      }
+    });
+
+    const paperCounts: Partial<Record<QuestionLevel, number>> = {};
+    const examsByLevel: Partial<Record<QuestionLevel, string[]>> = {};
+    Object.entries(examsByLevelRaw).forEach(([level, set]) => {
+      paperCounts[level as QuestionLevel] = set.size;
+      examsByLevel[level as QuestionLevel] = Array.from(set).sort();
+    });
+
+    const sortedExamSets: Record<string, { prefix: string, count: number, questions: Question[] }[]> = {};
+    Object.entries(examSetsRaw).forEach(([examKey, setsMap]) => {
+        sortedExamSets[examKey] = Array.from(setsMap.entries())
+            .map(([prefix, qs]) => ({
+                prefix,
+                count: qs.length,
+                questions: qs.sort((a, b) => (a.code || '').localeCompare(b.code || '', undefined, { numeric: true }))
+            }))
+            .sort((a, b) => a.prefix.localeCompare(b.prefix));
     });
     
-    return hierarchy;
+    // Sort questions in topicLibrary
+    Object.values(topicLibrary).forEach(subs => {
+        Object.values(subs).forEach(specifics => {
+            Object.values(specifics).forEach(qs => {
+                qs.sort((a, b) => (a.code || '').localeCompare(b.code || '', undefined, { numeric: true }));
+            });
+        });
+    });
+
+    return { paperCounts, examsByLevel, sortedExamSets, topicLibrary };
   }, [questions]);
 
 
@@ -148,15 +182,13 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
   };
 
   const handleSetSelect = (codePrefix: string) => {
-      const setQs = questions.filter(q => 
-          q.level === path.level && 
-          q.name === path.exam && 
-          (q.code && q.code.startsWith(codePrefix))
-      );
-      setQs.sort((a, b) => (a.code || '').localeCompare(b.code || '', undefined, { numeric: true }));
+      const examKey = `${path.level}|${path.exam}`;
+      const setData = memoizedData.sortedExamSets[examKey]?.find(s => s.prefix === codePrefix);
 
-      setQuizQuestions(setQs);
-      startQuizSession();
+      if (setData) {
+        setQuizQuestions(setData.questions);
+        startQuizSession();
+      }
   };
 
   const startQuizSession = () => {
@@ -183,10 +215,9 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
   const handleSpecificTopicSelect = (specificTopic: string) => {
       if (!selectedMainTopic || !selectedSubTopic) return;
 
-      const questionsForTopic = topicLibraryData[selectedMainTopic][selectedSubTopic][specificTopic];
-      const sortedQs = [...questionsForTopic].sort((a, b) => (a.code || '').localeCompare(b.code || '', undefined, { numeric: true }));
+      const questionsForTopic = memoizedData.topicLibrary[selectedMainTopic][selectedSubTopic][specificTopic];
       
-      setQuizQuestions(sortedQs);
+      setQuizQuestions(questionsForTopic);
       setPath({
           mode: 'library',
           level: QuestionLevel.TOPIC,
@@ -302,12 +333,7 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
 
   const renderLevelView = () => {
     if (!path.level) return null;
-    const exams = Array.from(new Set(
-        questions
-        .filter(q => q.level === path.level)
-        .map(q => q.name)
-        .filter(Boolean) as string[]
-    )).sort();
+    const exams = memoizedData.examsByLevel[path.level] || [];
 
     return (
         <div className="animate-fade-in pb-20">
@@ -351,14 +377,8 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
 
   const renderExamView = () => {
       if (!path.level || !path.exam) return null;
-      const sets = new Map<string, number>(); 
-      questions
-        .filter(q => q.level === path.level && q.name === path.exam)
-        .forEach(q => {
-             const prefix = q.code ? (q.code.split('-').slice(0, -1).join('-') || q.code.split('-')[0]) : 'Uncategorized';
-             sets.set(prefix, (sets.get(prefix) || 0) + 1);
-        });
-      const sortedSets = Array.from(sets.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+      const examKey = `${path.level}|${path.exam}`;
+      const sortedSets = memoizedData.sortedExamSets[examKey] || [];
 
       return (
         <div className="animate-fade-in pb-20">
@@ -369,7 +389,7 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
             <h2 className="text-2xl font-bold text-stone-900 dark:text-white mb-6 tracking-tight">{path.exam}</h2>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                {sortedSets.map(([prefix, count]) => (
+                {sortedSets.map(({ prefix, count }) => (
                     <button
                         key={prefix}
                         onClick={() => handleSetSelect(prefix)}
@@ -570,7 +590,7 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
 
   // Views for Topic Gallery (3-Level Hierarchy)
   if (view === 'topic_library') {
-      const mainTopics = Object.keys(topicLibraryData).sort();
+      const mainTopics = Object.keys(memoizedData.topicLibrary).sort();
       return (
           <div className="animate-fade-in pb-20">
               <div className="flex items-center gap-2 mb-6 cursor-pointer hover:opacity-75 transition-opacity" onClick={() => setView('home')}>
@@ -593,7 +613,7 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
                           </div>
                           <h3 className="text-lg font-bold text-stone-900 dark:text-white mb-1 group-hover:text-sky-600 dark:group-hover:text-sky-400 transition-colors">{topic}</h3>
                           <p className="text-sm text-stone-500 dark:text-stone-400">
-                              {Object.keys(topicLibraryData[topic]).length} Subtopics
+                              {Object.keys(memoizedData.topicLibrary[topic]).length} Subtopics
                           </p>
                       </button>
                   ))}
@@ -606,7 +626,7 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
   }
 
   if (view === 'topic_library_sub' && selectedMainTopic) {
-      const subTopics = Object.keys(topicLibraryData[selectedMainTopic]).sort();
+      const subTopics = Object.keys(memoizedData.topicLibrary[selectedMainTopic]).sort();
       return (
           <div className="animate-fade-in pb-20">
               <nav className="flex items-center text-sm font-medium text-stone-500 mb-6 overflow-x-auto whitespace-nowrap">
@@ -633,7 +653,7 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
                               <div>
                                   <h3 className="font-bold text-stone-900 dark:text-white group-hover:text-sky-600 dark:group-hover:text-sky-400 transition-colors">{sub}</h3>
                                   <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
-                                      {Object.keys(topicLibraryData[selectedMainTopic][sub]).length} Specific Topics
+                                      {Object.keys(memoizedData.topicLibrary[selectedMainTopic][sub]).length} Specific Topics
                                   </p>
                               </div>
                           </div>
@@ -645,7 +665,7 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
   }
 
   if (view === 'topic_library_specific' && selectedMainTopic && selectedSubTopic) {
-      const specificTopics = Object.keys(topicLibraryData[selectedMainTopic][selectedSubTopic]).sort();
+      const specificTopics = Object.keys(memoizedData.topicLibrary[selectedMainTopic][selectedSubTopic]).sort();
       return (
           <div className="animate-fade-in pb-20">
               <nav className="flex items-center text-sm font-medium text-stone-500 mb-6 overflow-x-auto whitespace-nowrap">
@@ -660,7 +680,7 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                   {specificTopics.map(topic => {
-                      const count = topicLibraryData[selectedMainTopic][selectedSubTopic][topic].length;
+                      const count = memoizedData.topicLibrary[selectedMainTopic][selectedSubTopic][topic].length;
                       return (
                           <button
                               key={topic}
@@ -765,7 +785,7 @@ const Quiz: React.FC<QuizProps> = ({ questions, userId }) => {
                                     </div>
                                     <h3 className="font-bold text-stone-900 dark:text-white text-base mb-1">{level}</h3>
                                     <p className="text-xs font-medium text-stone-400 dark:text-stone-500 uppercase tracking-wide">
-                                        {count} Papers
+                                        {memoizedData.paperCounts[level] || 0} Papers
                                     </p>
                                 </button>
                             );
