@@ -11,3 +11,11 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2025-05-16 - Single-Pass Data Consolidation
+
+**Learning:**
+In data-heavy views (like the Quiz dashboard), multiple `useMemo` hooks or inline `.filter()` calls that traverse the same large array (e.g., `questions`) create redundant O(N) overhead. Consolidating all data derivations—grouping, counting, and sorting—into a single-pass `useMemo` block reduces complexity from O(M*N) to O(N), where M is the number of derived views. This ensures O(1) lookups during the render phase and significantly improves UI responsiveness during navigation.
+
+**Action:**
+When a component depends on a large array for multiple UI segments, use a single `questions.forEach` pass to populate all required maps and sets in one go.
