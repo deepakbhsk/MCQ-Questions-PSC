@@ -11,3 +11,7 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2025-05-16 - Single-Pass Data Memoization and Handler Stabilization
+**Learning:** Consolidating multiple O(N) filtering and mapping operations into a single O(N) pass within a unified `useMemo` hook significantly reduces the computational overhead during component re-renders. This is especially effective in components like `Quiz.tsx` that manage large datasets and multiple views. Pairing this with exhaustive `useCallback` stabilization for all interaction handlers ensures that memoized child components (like `QuestionCard` or `Icon`) only re-render when absolutely necessary.
+**Action:** When a component performs multiple derivations from the same large array, always look to consolidate them into a single-pass memoization object. Ensure all handlers passed to memoized children are stabilized.
