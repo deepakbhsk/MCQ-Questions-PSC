@@ -11,3 +11,11 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2025-05-16 - Consolidated Data Derivations in Quiz component
+**Learning:** In data-heavy components like `Quiz.tsx` that manage large arrays of questions, performing multiple O(N) passes (filtering, mapping, sorting) inside the render body or separate `useMemo` hooks leads to redundant computation and slower navigation. Consolidating these into a single-pass `useMemo` hook that builds multiple lookup tables (O(1) access) significantly improves UI responsiveness.
+**Action:** Always audit for multiple `useMemo` or inline derivations that traverse the same primary dataset and consolidate them into a single-pass derivation object.
+
+## 2025-05-16 - Nested Component Definition Anti-pattern
+**Learning:** Defining a component (like `ErrorBanner`) inside another component's render function or logic block causes the nested component to be redeclared on every render of the parent. This forces React to unmount and remount the entire subtree, losing state and destroying performance.
+**Action:** Extract nested components to the top level (outside the parent component) and use `React.memo` with stabilized props to ensure optimal reconciliation.
