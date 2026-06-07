@@ -11,3 +11,7 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2025-05-16 - Consolidated Single-Pass Derivation Pattern
+**Learning:** In complex components like `Quiz.tsx` where multiple UI views (Levels, Exams, Topics) derive different structures from the same large array, performing separate `.filter()` and `.map()` calls for each view leads to redundant O(N) scans. Consolidating these into a single O(N) `useMemo` pass that populates O(1) lookup maps significantly reduces computational overhead during navigation and state updates.
+**Action:** When a component requires multiple data transformations from the same source, use a single pass to build a "memoized data" object containing all necessary lookups.
