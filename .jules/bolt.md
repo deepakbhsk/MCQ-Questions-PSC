@@ -11,3 +11,13 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2025-05-16 - Consolidated O(N) Derivations
+
+**Learning:**
+1. **Consolidated Data Derivations**: In data-heavy components like `Quiz.tsx`, performing multiple separate O(N) filtering, mapping, and sorting operations (e.g., counts per level, sorted exam lists, topic hierarchies) within the render cycle or in separate hooks causes significant overhead. Consolidating these into a single-pass O(N) `useMemo` block that indexes data into O(1) lookup structures dramatically improves responsiveness during UI navigation.
+2. **Component Lifecycle Anti-patterns**: Defining components (like `ErrorBanner`) inside a parent's render cycle, even if wrapped in `React.memo`, forces unmounting and remounting on every parent render because the component type reference is recreated. Moving these definitions outside the parent and stabilizing props with `useCallback` is essential for effective memoization.
+
+**Action:**
+- Consolidate multiple data-derived states into a single `useMemo` object that indexes data for O(1) access.
+- Audit the codebase for nested component definitions and move them to the top level or separate files.
