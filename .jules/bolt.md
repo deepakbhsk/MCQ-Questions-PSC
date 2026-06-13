@@ -11,3 +11,15 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2025-06-13 - Consolidating O(N) Data Derivations
+
+**Learning:**
+1. **Single-Pass Derivation**: In complex components like `Quiz.tsx`, performing multiple O(N) scans (filtering, mapping, sorting) on a large dataset (like `questions`) across different render paths and interaction handlers creates significant cumulative overhead. Consolidating these into a single O(N) pass within a `useMemo` hook to build optimized lookup maps (O(1) access) and pre-sorted lists is far more efficient.
+2. **Referential Stability for Interaction**: Stabilizing all interaction handlers with `useCallback` is essential when the component is memoized or passes handlers to memoized children. This prevents "prop drilling" re-renders even when the underlying data hasn't changed.
+3. **Composite Keys for Memoization Maps**: When building lookup maps for multi-level hierarchies (e.g., Level -> Exam -> Set), using composite string keys (e.g., `level|exam|prefix`) allows for O(1) lookup in flat maps, avoiding nested Map overhead and simplifying the retrieval logic.
+
+**Action:**
+- Audit components for redundant array iterations (`filter`, `map`, `sort`) on the same dataset.
+- Implement a "Mega-Memo" hook to pre-calculate all derived UI state in one pass.
+- Pair `useMemo` for data with `useCallback` for handlers and `React.memo` for the component export.
