@@ -172,7 +172,7 @@ const App: React.FC = () => {
     const createOps = queue.filter(op => op.type === 'create') as Extract<SyncOperation, { type: 'create' }>[];
     if (createOps.length > 0) {
       const payloads = createOps.map(op => op.payload);
-      const { data: newQuestions, error } = await supabase.from('questions').insert(payloads).select();
+      const { data: newQuestions, error } = await supabase.from('questions').insert(payloads as any).select();
 
       if (error) {
         if (String(error.message).includes("violates row-level security policy")) {
@@ -242,7 +242,7 @@ const App: React.FC = () => {
                 const CHUNK_SIZE = 50;
                 for (let i = 0; i < payloads.length; i += CHUNK_SIZE) {
                     const chunk = payloads.slice(i, i + CHUNK_SIZE);
-                    const { error } = await supabase.from('questions').upsert(chunk);
+                    const { error } = await supabase.from('questions').upsert(chunk as any);
                     
                     if (error) {
                          if (String(error.message).includes("violates row-level security policy")) {

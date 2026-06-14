@@ -11,3 +11,13 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2025-06-14 - Single-Pass Data Indexing for UI Performance
+
+**Learning:**
+1. **Consolidated Indexing**: In components that consume large arrays (like `questions`), performing multiple O(N) operations (filtering, mapping, sorting) across different `useMemo` hooks or during render is inefficient. Consolidating all data derivations into a single O(N) pass and storing the results in indexed maps (e.g., `level|examName` -> `Question[]`) transforms subsequent UI interactions into O(1) lookups.
+2. **Stable Interaction Pattern**: For high-performance quiz/list views, stabilizing interaction handlers with `useCallback` and functional state updates is critical. This prevents the "re-render cascade" where a small state update (like answering a question) triggers a full subtree re-render because function references changed.
+
+**Action:**
+- When dealing with large datasets, prefer a single-pass `useMemo` that builds all required lookup tables at once.
+- Always stabilize handlers in parent components when children are memoized.
