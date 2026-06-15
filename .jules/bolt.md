@@ -11,3 +11,15 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2026-06-15 - Data Consolidation and Pre-sorting
+
+**Learning:**
+1. **Single-Pass Derivation**: For large datasets, performing multiple O(N) scans (filtering, mapping, grouping) across separate `useMemo` hooks or within the render path causes noticeable UI lag during navigation. Consolidating these into a single O(N) pass and returning a structured object is significantly more efficient.
+2. **Pre-sorting in useMemo**: Sorting operations ($O(M \log M)$) inside render helpers or interaction handlers add cumulative overhead. Moving all sorting logic (e.g., exam lists, topic hierarchies) into the primary data-memoization hook ensures that UI transitions (like opening a folder) only perform O(1) or O(M) lookups.
+3. **Memoization Prop Stability**: Wrapping a component in `React.memo` is only effective if its function props are stabilized via `useCallback`. Failure to do so causes the component to re-render even if the data hasn't changed.
+
+**Action:**
+- Consolidate multiple O(N) derivations into a single `useMemo` "data hub".
+- Pre-sort all lists and hierarchies at the data-source layer (memoized hook).
+- Ensure all handlers passed to memoized children are wrapped in `useCallback`.
