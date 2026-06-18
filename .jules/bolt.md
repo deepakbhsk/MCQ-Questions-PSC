@@ -11,3 +11,15 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2026-06-18 - Component Extraction and Handler Stabilization
+**Learning:**
+Defining a component inside another component's render function (e.g., `ErrorBanner` inside `renderContent`) is a major performance anti-pattern. It causes the inner component to be re-created on every render, forcing a full unmount and remount of its entire DOM subtree. Moving these to module scope and using `React.memo` eliminates this overhead.
+**Action:**
+Extract nested component definitions to the module level and stabilize props using `useCallback` and `useMemo` to ensure memoization is effective.
+
+## 2026-06-18 - Optimized Batch Filtering
+**Learning:**
+Batch filtering operations like `questions.filter(q => !ids.includes(q.id))` are O(N*M). Converting the ID list to a `Set` and using `set.has()` reduces this to O(N+M), which is significant for large datasets in this application.
+**Action:**
+Always use a `Set` for lookups in array filtering operations when the lookup list is larger than a few elements.
