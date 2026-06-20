@@ -11,3 +11,15 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2025-05-16 - State Update Purity and Side-Effects
+
+**Learning:**
+1. **Functional Updater Side-Effects**: Triggering other state updates or non-UI side effects (like `window.scrollTo`) inside a functional state updater (`setState(prev => { ... })`) is a React anti-pattern. Updaters must remain pure.
+2. **Centralized Side-Effects**: Using `useEffect` to handle side-effects triggered by state transitions (e.g., scrolling to top when a view or question index changes) leads to cleaner, more predictable event handlers and enables better `useCallback` stabilization.
+3. **Memoized Scoring**: Instead of storing quiz results in state during a submit handler, deriving them via `useMemo` from the `userAnswers` object ensures they are always up-to-date and reduces the number of state variables to manage.
+
+**Action:**
+- Keep state updaters pure. Move all side effects and secondary state updates out of them.
+- Use `useEffect` for common UI side effects like scrolling or focus management.
+- Prefer `useMemo` for deriving state from other state (like scores from answers).

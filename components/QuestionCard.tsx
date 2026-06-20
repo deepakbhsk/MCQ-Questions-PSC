@@ -21,6 +21,18 @@ interface QuestionCardProps {
   onToggleBookmark?: () => void;
 }
 
+const processLatex = (text: string) => {
+    if (!text) return "";
+    let processed = text;
+    processed = processed.replace(/\\frac\{([^{}]+)\}\[([^{}]+)\]/g, '\\frac{$1}{$2}');
+    processed = processed.replace(/\\frac\{([^{}]+)\}\[([^{}]+)\}/g, '\\frac{$1}{$2}');
+    processed = processed.replace(/\\frac\{([^{}]+)\}\{([^{}]+)\]/g, '\\frac{$1}{$2}');
+    processed = processed.replace(/\\frac\[([^{}]+)\]\{([^{}]+)\}/g, '\\frac{$1}{$2}');
+    processed = processed.replace(/(?<!\$|\d)(\d+\^\{[a-zA-Z]+\})(?!\$)/g, '$$$1$$');
+    processed = processed.replace(/\$\$(\d+\^\{.*?\})\$\$/g, '$$$1$$');
+    return processed;
+};
+
 const QuestionCard: React.FC<QuestionCardProps> = ({ 
     question, 
     mode, 
@@ -83,18 +95,6 @@ const QuestionCard: React.FC<QuestionCardProps> = ({
   const correctIndex = typeof question.correct_answer_index === 'string' 
       ? parseInt(question.correct_answer_index, 10) 
       : question.correct_answer_index;
-
-  const processLatex = (text: string) => {
-      if (!text) return "";
-      let processed = text;
-      processed = processed.replace(/\\frac\{([^{}]+)\}\[([^{}]+)\]/g, '\\frac{$1}{$2}');
-      processed = processed.replace(/\\frac\{([^{}]+)\}\[([^{}]+)\}/g, '\\frac{$1}{$2}');
-      processed = processed.replace(/\\frac\{([^{}]+)\}\{([^{}]+)\]/g, '\\frac{$1}{$2}');
-      processed = processed.replace(/\\frac\[([^{}]+)\]\{([^{}]+)\}/g, '\\frac{$1}{$2}');
-      processed = processed.replace(/(?<!\$|\d)(\d+\^\{[a-zA-Z]+\})(?!\$)/g, '$$$1$$');
-      processed = processed.replace(/\$\$(\d+\^\{.*?\})\$\$/g, '$$$1$$');
-      return processed;
-  };
 
   const formattedQuestion = useMemo(() => {
       if (!question.question) return "";
