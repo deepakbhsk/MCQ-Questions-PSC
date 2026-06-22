@@ -11,3 +11,15 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2025-05-16 - Algorithmic Optimization and Effect Centralization
+
+**Learning:**
+1. **Data Normalization in useMemo**: Consolidating multiple O(N) filtering, mapping, and sorting operations into a single-pass derivation within a `useMemo` hook significantly reduces the computational overhead during render. Using indexed maps (O(1) lookup) for nested views (levels > exams > sets) keeps the UI responsive even as the dataset grows.
+2. **Effect Centralization**: Moving side effects like `window.scrollTo` from multiple event handlers into a single `useEffect` hook tracking state transitions (e.g., `currentQuestionIndex`) ensures consistent behavior and reduces duplicate code.
+3. **Module Scope Helpers**: Moving utility functions (like LaTeX processing) out of the component scope avoids redundant function allocations and keeps the component initialization lean.
+
+**Action:**
+- Perform a single O(N) pass for all related data derivations.
+- Use composite keys for indexed lookups in `useMemo` to avoid collisions.
+- Centralize DOM side effects in hooks instead of scattering them in handlers.
