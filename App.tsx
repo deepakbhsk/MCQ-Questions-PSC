@@ -114,7 +114,7 @@ const App: React.FC = () => {
     }
   }, []);
 
-  const toggleTheme = () => {
+  const toggleTheme = useCallback(() => {
     setIsDarkMode(prev => {
       const newMode = !prev;
       if (newMode) {
@@ -126,11 +126,11 @@ const App: React.FC = () => {
       }
       return newMode;
     });
-  };
+  }, []);
   
-  const handleLogoClick = () => {
+  const handleLogoClick = useCallback(() => {
     setNavKey(prev => prev + 1);
-  };
+  }, []);
 
   useEffect(() => {
     const handleSession = (session: Session | null) => {
@@ -172,7 +172,7 @@ const App: React.FC = () => {
     const createOps = queue.filter(op => op.type === 'create') as Extract<SyncOperation, { type: 'create' }>[];
     if (createOps.length > 0) {
       const payloads = createOps.map(op => op.payload);
-      const { data: newQuestions, error } = await supabase.from('questions').insert(payloads).select();
+      const { data: newQuestions, error } = await (supabase.from('questions') as any).insert(payloads).select();
 
       if (error) {
         if (String(error.message).includes("violates row-level security policy")) {
@@ -242,7 +242,7 @@ const App: React.FC = () => {
                 const CHUNK_SIZE = 50;
                 for (let i = 0; i < payloads.length; i += CHUNK_SIZE) {
                     const chunk = payloads.slice(i, i + CHUNK_SIZE);
-                    const { error } = await supabase.from('questions').upsert(chunk);
+                    const { error } = await (supabase.from('questions') as any).upsert(chunk);
                     
                     if (error) {
                          if (String(error.message).includes("violates row-level security policy")) {
@@ -430,12 +430,12 @@ const App: React.FC = () => {
     processSyncQueue();
   }, [processSyncQueue]);
   
-  const handleSignOut = async () => {
+  const handleSignOut = useCallback(async () => {
     const { error } = await supabase.auth.signOut();
     if (error) {
       console.error('Error signing out:', error);
     }
-  };
+  }, []);
 
 
   const renderContent = () => {

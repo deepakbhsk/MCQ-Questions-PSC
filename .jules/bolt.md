@@ -11,3 +11,11 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2025-05-16 - Single Pass Memoization for Complex Data Hierarchies
+
+**Learning:**
+In data-heavy components like `Quiz.tsx`, performing multiple `filter`, `map`, and `sort` operations on a large flat array (like `questions\Requests`) to derive various UI-specific groupings (levels, exams, sets, topics) creates a cumulative performance bottleneck. Consolidating these into a single O(N) pass within a `useMemo` block that populates multiple pre-indexed objects/Maps significantly reduces CPU overhead and keeps the UI responsive during navigation.
+
+**Action:**
+When a component receives a large flat dataset and needs to present it in multiple hierarchical views, avoid multiple `useMemo` blocks or inline filters. Implement a single-pass reducer-style `useMemo` that pre-calculates all required groupings.
