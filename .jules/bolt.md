@@ -11,3 +11,13 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2025-05-16 - Component Lifecycle & Algorithmic Optimization
+
+**Learning:**
+1. **Component Scoping**: Defining components (like `ErrorBanner`) inside a render function or another component causes them to be recreated on every render, forcing a full unmount/remount of the entire subtree. Moving these to module scope preserves component identity and enables effective memoization.
+2. **Efficient Filtering**: Using `Array.prototype.includes` inside a `filter` loop results in O(N*M) complexity. Pre-calculating a `Set` for lookups reduces this to O(N+M), which is critical for smooth state updates when managing large datasets (like questions).
+
+**Action:**
+- Move all component definitions out of render functions.
+- Prefer `Set` lookups for array filtering logic involving ID checks.
