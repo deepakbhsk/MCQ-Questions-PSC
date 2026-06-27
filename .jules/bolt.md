@@ -11,3 +11,7 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2026-06-27 - Component Lifecycle and Memoization
+**Learning:** Defining components (like ErrorBanner) inside a parent's render cycle causes React to treat them as new types on every render, triggering full unmounts/remounts of their entire subtree. Additionally, passing unstable inline handlers to memoized components (Header, AdminDashboard) negates the benefits of React.memo.
+**Action:** Move component definitions to module scope and stabilize all prop-drilled handlers with useCallback to maintain reference equality.
