@@ -11,3 +11,13 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2025-05-16 - Inline Component Definition & Batch Deletion Complexity
+
+**Learning:**
+1. **Component Scoping**: Defining a component (like `ErrorBanner`) inside the render function of another component (like `App.tsx`) is a major performance bottleneck. React treats the inline component as a new type on every render, forcing a complete unmount/remount of its DOM subtree instead of a simple update.
+2. **Algorithmic Batching**: Operations that involve filtering a large list against another list (like `deleteQuestions`) can easily slip into $O(N \cdot M)$ complexity with `Array.includes()`. Converting the lookup list to a `Set` immediately drops the complexity to $O(N + M)$, which is critical for smooth UI updates during bulk data operations.
+
+**Action:**
+- Always move component definitions to the module scope.
+- Audit list-filtering logic for $O(N \cdot M)$ patterns and replace with `Set` lookups.
