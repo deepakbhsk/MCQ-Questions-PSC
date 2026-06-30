@@ -11,3 +11,9 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2025-05-16 - Subtree Unmounting Anti-pattern
+
+**Learning:** Defining a component (even a small one like `ErrorBanner`) inside a parent's render function or a helper method called during render (like `renderContent`) causes React to treat it as a new component type on every render. This forces the entire subtree to unmount and remount, destroying state and killing performance.
+
+**Action:** Always move component definitions to module scope (outside the main component) and pass necessary state/callbacks as props. Memoize these leaf components with `React.memo` to skip redundant renders.
