@@ -11,3 +11,15 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2025-05-22 - Component Definition Locations & Stabilization
+
+**Learning:**
+1. **Module Scope Components**: Defining a component inside another component's render function (even inside `useMemo`) causes the child to be unmounted and remounted on every parent render because the component reference changes. Hoisting these to the module scope and passing necessary state as props is essential for performance.
+2. **Helper Function Hoisting**: Small utility functions used within components (like string processors or JSX generators) should be hoisted to the module scope to avoid recreation on every render, especially in high-frequency update scenarios.
+3. **Reference Stability**: When using `React.memo`, it's critical to ensure all props have stable references. Using functional updates in `useState` setters within `useCallback` (e.g., `setVal(prev => ...)` instead of `setVal(val)`) allows removing the state from the dependency array, making the callback reference stable across renders.
+
+**Action:**
+- Audit `App.tsx` and main containers for nested component definitions.
+- Hoist non-hook-dependent helpers to module scope.
+- Prioritize functional state updates in `useCallback` to minimize dependencies.
