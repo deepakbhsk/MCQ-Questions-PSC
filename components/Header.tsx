@@ -16,7 +16,11 @@ interface HeaderProps {
   onLogoClick: () => void;
 }
 
-const Header: React.FC<HeaderProps> = ({ 
+/**
+ * Performance Optimization: Header is memoized to skip unnecessary re-renders
+ * when stabilized parent props (event handlers, session, isAdmin) remain the same.
+ */
+const Header: React.FC<HeaderProps> = React.memo(({
     currentRole, 
     onRoleChange, 
     syncStatus, 
@@ -138,6 +142,6 @@ const Header: React.FC<HeaderProps> = ({
         </div>
     </header>
   );
-};
+});
 
 export default Header;
