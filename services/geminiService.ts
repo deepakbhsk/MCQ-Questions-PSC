@@ -6,7 +6,11 @@ if (!process.env.API_KEY) {
   console.warn("Gemini API key not found. AI features will be disabled. Please set the API_KEY environment variable.");
 }
 
-const ai = new GoogleGenAI({ apiKey: process.env.API_KEY! });
+/**
+ * Lazy initialization of GoogleGenAI to prevent runtime errors when API_KEY is missing.
+ * Optimization: Avoids throwing unhandled exceptions in the browser during app initialization.
+ */
+const ai = process.env.API_KEY ? new GoogleGenAI({ apiKey: process.env.API_KEY }) : null;
 
 // Model Configuration
 // 'gemini-3-pro-preview': The latest model for complex reasoning, logic, and deep explanations.
@@ -16,7 +20,7 @@ const reasoningModel = 'gemini-3-pro-preview';
 const fastModel = 'gemini-2.5-flash';
 
 export const generateQuestionWithAi = async (topic: string): Promise<Omit<Question, 'id' | 'level'>> => {
-  if (!process.env.API_KEY) {
+  if (!process.env.API_KEY || !ai) {
     throw new Error("API key not configured.");
   }
 
@@ -77,7 +81,7 @@ export const generateQuestionWithAi = async (topic: string): Promise<Omit<Questi
 
 
 export const getExplanationWithAi = async (question: Question): Promise<string> => {
-    if (!process.env.API_KEY) {
+    if (!process.env.API_KEY || !ai) {
         throw new Error("API key not configured.");
     }
 
@@ -127,7 +131,7 @@ export const getExplanationWithAi = async (question: Question): Promise<string> 
 };
 
 export const solveQuestionWithAi = async (questionText: string, options: string[]): Promise<{ correct_answer_index: number, explanation: string }> => {
-    if (!process.env.API_KEY) {
+    if (!process.env.API_KEY || !ai) {
         throw new Error("API key not configured.");
     }
 
@@ -173,7 +177,7 @@ export const solveQuestionWithAi = async (questionText: string, options: string[
 };
 
 export const getQuizFeedbackWithAi = async (incorrectAnswers: IncorrectAnswer[]): Promise<string> => {
-    if (!process.env.API_KEY) {
+    if (!process.env.API_KEY || !ai) {
         throw new Error("API key not configured.");
     }
     
@@ -205,7 +209,7 @@ export const extractRawQuestionsFromText = async (
     input: string | { data: string, mimeType: string },
     count: number = 100
 ): Promise<{ question: string, options: string[] }[]> => {
-    if (!process.env.API_KEY) {
+    if (!process.env.API_KEY || !ai) {
         throw new Error("API key not configured.");
     }
 
@@ -341,7 +345,7 @@ export const generateMcqsFromText = async (
   specificTopic?: string,
   count: number = 50
 ): Promise<{ questions: Omit<Question, 'id' | 'created_at'>[], studyNotes: string, detectedTopic: string }> => {
-  if (!process.env.API_KEY) {
+  if (!process.env.API_KEY || !ai) {
       throw new Error("API key not configured.");
   }
 
