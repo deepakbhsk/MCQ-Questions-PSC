@@ -16,6 +16,10 @@ interface HeaderProps {
   onLogoClick: () => void;
 }
 
+/**
+ * Header component memoized to prevent redundant re-renders.
+ * Relies on stable props provided by App.tsx.
+ */
 const Header: React.FC<HeaderProps> = ({ 
     currentRole, 
     onRoleChange, 
@@ -140,4 +144,4 @@ const Header: React.FC<HeaderProps> = ({
   );
 };
 
-export default Header;
+export default React.memo(Header);
