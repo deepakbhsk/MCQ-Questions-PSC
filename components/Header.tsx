@@ -16,6 +16,10 @@ interface HeaderProps {
   onLogoClick: () => void;
 }
 
+/**
+ * Header is memoized to skip rendering when props (session, roles, theme) haven't changed.
+ * Rely on stable event handlers from the parent to maximize the benefit of memoization.
+ */
 const Header: React.FC<HeaderProps> = ({ 
     currentRole, 
     onRoleChange, 
@@ -140,4 +144,4 @@ const Header: React.FC<HeaderProps> = ({
   );
 };
 
-export default Header;
+export default React.memo(Header);
