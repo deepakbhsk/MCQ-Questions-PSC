@@ -1,5 +1,5 @@
 
-import React, { useMemo, useState, useEffect } from 'react';
+import React, { useMemo, useState, useEffect, useDeferredValue } from 'react';
 import { Question, QuestionLevel } from '../types';
 import Icon from './Icon';
 
@@ -74,31 +74,36 @@ const QuestionListItem = React.memo(({ q, onEdit, onDelete }: { q: Question, onE
 const QuestionList: React.FC<QuestionListProps> = ({ questions, onEdit, onDelete, onDeleteSet, onEditSet }) => {
   const [openFolders, setOpenFolders] = useState<Set<string>>(new Set());
   const [searchTerm, setSearchTerm] = useState('');
+  const deferredSearchTerm = useDeferredValue(searchTerm);
 
   const filteredQuestions = useMemo(() => {
-    if (!searchTerm.trim()) return questions;
+    if (!deferredSearchTerm.trim()) return questions;
     
-    const lowerTerm = searchTerm.toLowerCase();
+    const lowerTerm = deferredSearchTerm.toLowerCase();
     return questions.filter(q => 
       (q.question && q.question.toLowerCase().includes(lowerTerm)) ||
       (q.code && q.code.toLowerCase().includes(lowerTerm)) ||
       (q.name && q.name.toLowerCase().includes(lowerTerm))
     );
-  }, [questions, searchTerm]);
+  }, [questions, deferredSearchTerm]);
 
   const groupedQuestions = useMemo(() => {
-    const groups = new Map<string, Question[]>();
+    const groups = new Map<string, { questions: Question[], unsolvedCount: number }>();
     for (const q of filteredQuestions) {
       const prefix = getCodePrefix(q.code);
       if (!groups.has(prefix)) {
-        groups.set(prefix, []);
+        groups.set(prefix, { questions: [], unsolvedCount: 0 });
       }
-      groups.get(prefix)!.push(q);
+      const group = groups.get(prefix)!;
+      group.questions.push(q);
+      if (q.correct_answer_index === -1) {
+        group.unsolvedCount++;
+      }
     }
     
     // Sort questions within each group by created_at (Ascending/FIFO)
     // If timestamps are identical (batch import), fallback to Code (Numeric sort) to prevent shuffling
-    groups.forEach(qs => qs.sort((a, b) => {
+    groups.forEach(group => group.questions.sort((a, b) => {
         const timeCompare = (a.created_at || '').localeCompare(b.created_at || '');
         if (timeCompare !== 0) return timeCompare;
         return (a.code || '').localeCompare(b.code || '', undefined, { numeric: true });
@@ -174,13 +179,12 @@ const QuestionList: React.FC<QuestionListProps> = ({ questions, onEdit, onDelete
                <p className="text-slate-500 dark:text-slate-400 font-medium">No questions found in this section.</p>
            </div>
        ) : (
-           Array.from(groupedQuestions.entries()).map(([codePrefix, folderQuestions]) => {
+           Array.from(groupedQuestions.entries()).map(([codePrefix, { questions: folderQuestions, unsolvedCount }]) => {
                const isOpen = openFolders.has(codePrefix);
                const firstQ = folderQuestions[0];
                const level = firstQ.level;
                const examName = firstQ.name || 'Uncategorized';
                const levelColor = levelColorMap[level] || 'bg-slate-100 text-slate-700';
-               const unsolvedCount = folderQuestions.filter(q => q.correct_answer_index === -1).length;
                
                return (
                    <div key={codePrefix} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden transition-all">
