@@ -11,3 +11,7 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2025-05-16 - Avoiding Inline Component Definitions
+**Learning:** Defining a functional component inside another component's render body causes the child to unmount and remount on every parent render, destroying performance and losing local state.
+**Action:** Always move component definitions to the module scope or a separate file.
