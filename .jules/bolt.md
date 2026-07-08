@@ -11,3 +11,14 @@
 - Always look for high-frequency state updates and isolate them.
 - Audit `useMemo` blocks for side-effects and refactor to `useEffect`.
 - Implement a "Memoization Triad": `React.memo` for child, `useMemo` for complex props, and `useCallback` for function props.
+
+## 2025-05-16 - Efficient List Processing with Deferred Values
+
+**Learning:**
+1. **Deferred Search Filtering**: In large lists, filtering on every keystroke can block the main thread and degrade input responsiveness. Using `useDeferredValue` allows React to prioritize the input state update and defer the expensive filtering/rendering of the list until the browser is idle.
+2. **Single-Pass Data Transformation**: Transforming data (e.g., grouping and counting) inside `useMemo` should be done in a single pass whenever possible. Performing additional $O(N)$ filter operations inside a `map` or render loop for every group adds significant constant-factor overhead.
+3. **PR Purity**: Unrelated "quick fixes" (like suppressing TypeScript errors with `as any`) should be avoided in performance PRs to maintain high code quality and follow the principle of least surprise during review.
+
+**Action:**
+- Use `useDeferredValue` for search terms in high-frequency input components.
+- Combine grouping, counting, and derived statistics into a single iteration within `useMemo`.
